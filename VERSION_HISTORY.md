@@ -11,6 +11,51 @@
 | 3.0.0 Alpha 2 | April 17th 2026 |  https://github.com/alastairlundy/CliInvoke/releases/3.0.0-alpha.2 |
 | 3.0.0 Alpha 1 | April 12th 2026 |  https://github.com/alastairlundy/CliInvoke/releases/3.0.0-alpha.1 |
 
+### 2.11
+| Version | Release Date | Changelog |
+|-|-|-|
+| 2.11.8 | November 23rd 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.8 |
+| 2.11.7 | November 10th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.7 |
+| 2.11.6 | November 3rd 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.6 |
+| 2.11.5 | October 14th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.5 |
+| 2.11.4 | September 27th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.4 |
+| 2.11.3.1 | September 20th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.3.1 |
+| 2.11.3 | September 20th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.3 |
+| 2.11.2 | September 13th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.2 |
+| 2.11.1 | September 10th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.1 |
+| 2.11.0 | September 2nd 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.11.0 |
+
+### 2.10
+| Version | Release Date | Changelog |
+|-|-|-|
+| 2.10.8 | October 14th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.8 |
+| 2.10.7 | September 13th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.7 |
+| 2.10.6 | September 10th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.6 |
+| 2.10.5 | August 30th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.5 |
+| 2.10.4 | August 26th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.4 |
+| 2.10.3 | August 19th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.3 |
+| 2.10.2 | August 15th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.2 |
+| 2.10.1 | August 5th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.1 |
+| 2.10.0 | July 31st 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.10.0 |
+
+### 2.9
+| Version | Release Date | Changelog |
+|-|-|-|
+| 2.9.4 | August 30th 2026 | https://github.com/alastairlundy/CliInvoke/tree/2.9.4 |
+| 2.9.3 | August 30th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.9.3 |
+| 2.9.2 | August 19th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.9.2 |
+| 2.9.1 | August 15th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.9.1 |
+| 2.9.0 | July 19th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.9.0 |
+
+### 2.8
+| Version | Release Date | Changelog |
+|-|-|-|
+| 2.8.4 | August 30th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.8.4 |
+| 2.8.3 | June 30th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.8.3 |
+| 2.8.2 | June 12th 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.8.2 |
+| 2.8.1 | May 31st 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.8.1 |
+| 2.8.0 | May 31st 2026 | https://github.com/alastairlundy/CliInvoke/releases/2.8.0 |
+
 ### 2.7
 | Version | Release Date | Changelog |
 |-|-|-|
