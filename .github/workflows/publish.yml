@@ -69,7 +69,7 @@ jobs:
         run: dotnet pack src/CliInvoke -c Release -o ./nupkgs --no-restore /p:UsePublishedPackages=true /p:CliInvokeCoreVersion=${{ inputs.core-version }}
 
       # Extensions: restored last so both CliInvoke.Core and CliInvoke
-      # 2.11.3.1 equivalents are already in the local feed.
+      # 2.11.8 equivalents are already in the local feed.
       - name: Restore Extensions from local feed + NuGet.org
         run: dotnet restore src/CliInvoke.Extensions -s ./nupkgs -s https://api.nuget.org/v3/index.json /p:UsePublishedPackages=true /p:CliInvokeCoreVersion=${{ inputs.core-version }} -p:CliInvokeVersion=${{ inputs.main-version }}
 
