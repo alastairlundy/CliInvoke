@@ -184,6 +184,7 @@ public class AdapterConfigurationDeliveryTests
     }
 
     [Test]
+    [SupportedOSPlatform("windows")]
     public async Task ProcessWrapper_Credential_AppliedToStartInfo()
     {
         if (!OperatingSystem.IsWindows())
@@ -197,10 +198,8 @@ public class AdapterConfigurationDeliveryTests
         FilePathResolver resolver = new();
         ProcessWrapper process = new(configuration, resolver.ResolveFilePath(configuration.TargetFilePath));
 
-#pragma warning disable CA1416
         await Assert.That(process.StartInfo.Domain).IsEqualTo("SOMEDOMAIN");
         await Assert.That(process.StartInfo.LoadUserProfile).IsTrue();
-#pragma warning restore CA1416
         await Assert.That(process.StartInfo.UserName).IsEqualTo("someuser");
     }
 }

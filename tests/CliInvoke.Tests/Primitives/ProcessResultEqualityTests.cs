@@ -60,7 +60,7 @@ public class ProcessResultEqualityTests
         ProcessResult noSignal = new("foo.exe", 0, 1, new DateTime(2026, 1, 1, 0, 0, 0),
             new DateTime(2026, 1, 1, 0, 0, 1), canceled: false, signal: null);
 
-#pragma warning disable CA1416
+#pragma warning disable CA1416 // BCL annotates PosixSignal members as unix-only even though the enum type itself is unannotated.
         ProcessResult signaled = new("foo.exe", 0, 1, new DateTime(2026, 1, 1, 0, 0, 0),
             new DateTime(2026, 1, 1, 0, 0, 1), canceled: false, signal: PosixSignal.SIGTERM);
 #pragma warning restore CA1416
