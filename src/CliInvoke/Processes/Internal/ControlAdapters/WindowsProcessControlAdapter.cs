@@ -187,6 +187,9 @@ internal partial class WindowsProcessControlAdapter : BaseProcessControlAdapter
 
         try
         {
+            // Each setter below runs under an OperatingSystem.Is* guard above, but CA1416
+            // cannot track guard state through the ApplySettingIfRunning lambda.
+#pragma warning disable CA1416
             if (OperatingSystem.IsWindows())
                 if (resourcePolicy.ProcessorAffinity is not null)
                     ApplySettingIfRunning(
@@ -206,6 +209,7 @@ internal partial class WindowsProcessControlAdapter : BaseProcessControlAdapter
                     ApplySettingIfRunning(
                         () => process.MaxWorkingSet = (nint)resourcePolicy.MaxWorkingSet);
             }
+#pragma warning restore CA1416
 
             ApplySettingIfRunning(() => process.PriorityClass = resourcePolicy.PriorityClass);
             ApplySettingIfRunning(

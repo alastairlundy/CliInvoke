@@ -151,9 +151,7 @@ internal abstract class BaseProcessControlAdapter
         if (processConfiguration.RequiresAdministrator)
             RequireRunningAsAdmin(process);
 
-#pragma warning disable CA1416
         SetUserCredential(process, processConfiguration.Credential);
-#pragma warning restore CA1416
 
         if (processConfiguration.EnvironmentVariables.Count > 0)
             SetEnvironmentVariables(process, processConfiguration.EnvironmentVariables);

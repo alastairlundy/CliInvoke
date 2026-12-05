@@ -138,7 +138,6 @@ public class BufferedProcessResult : ProcessResult, IEquatable<BufferedProcessRe
         if (other is null)
             return false;
 
-#pragma warning disable CA1416
         return PathsEqual(ExecutedFilePath, other.ExecutedFilePath) &&
                ProcessId == other.ProcessId &&
                string.Equals(StandardOutput, other.StandardOutput
@@ -149,7 +148,6 @@ public class BufferedProcessResult : ProcessResult, IEquatable<BufferedProcessRe
                Canceled == other.Canceled &&
                Signal == other.Signal &&
                WasTruncated == other.WasTruncated;
-#pragma warning restore CA1416
     }
 
     /// <summary>
@@ -180,7 +178,6 @@ public class BufferedProcessResult : ProcessResult, IEquatable<BufferedProcessRe
     /// <returns>The hash code for the current BufferedProcessResult.</returns>
     public override int GetHashCode()
     {
-#pragma warning disable CA1416
         HashCode hash = new();
         hash.Add(PathHashCode(ExecutedFilePath));
         hash.Add(ProcessId);
@@ -193,7 +190,6 @@ public class BufferedProcessResult : ProcessResult, IEquatable<BufferedProcessRe
         hash.Add(Signal);
         hash.Add(WasTruncated);
         return hash.ToHashCode();
-#pragma warning restore CA1416
     }
 
     /// <summary>

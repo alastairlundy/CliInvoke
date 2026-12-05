@@ -28,6 +28,7 @@ public sealed class ProcessResourcePolicySpec
     /// </summary>
     public ProcessResourcePolicySpec()
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         _processorAffinity = ProcessResourcePolicy.Default.ProcessorAffinity;
 #pragma warning restore CA1416

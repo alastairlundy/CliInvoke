@@ -17,8 +17,6 @@ using CliInvoke.Core.Configuration;
 
 namespace CliInvoke.Builders;
 
-#pragma warning disable CA1416
-
 /// <summary>
 ///     Advanced builder for creating <see cref="ProcessConfiguration"/> instances.
 ///     Use this builder when you need argument escaping via <see cref="ConfigureArguments(Action{ArgumentsSpec})"/>,
@@ -119,6 +117,7 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
         _environmentVariablesSpec.SetReadOnlyDictionary(
             source.EnvironmentVariables);
 
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         ConfigureProcessResourcePolicy(spec =>
         {
@@ -152,7 +151,6 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
             if (source.Credential.Password is not null)
                 spec.SetPassword(source.Credential.Password);
         });
-#pragma warning restore CA1416
     }
     
     /// <summary>
@@ -554,4 +552,3 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
         _userCredentialSpec.Dispose();
     }
 }
-#pragma warning restore CA1416

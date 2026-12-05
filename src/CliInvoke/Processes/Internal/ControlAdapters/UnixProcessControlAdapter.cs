@@ -144,6 +144,9 @@ internal partial class UnixProcessControlAdapter : BaseProcessControlAdapter
 
         try
         {
+            // Each setter below runs under an OperatingSystem.Is* guard above, but CA1416
+            // cannot track guard state through the ApplySettingIfRunning lambda.
+#pragma warning disable CA1416
             if (OperatingSystem.IsLinux())
                 if (resourcePolicy.ProcessorAffinity is not null)
                     ApplySettingIfRunning(
@@ -162,6 +165,7 @@ internal partial class UnixProcessControlAdapter : BaseProcessControlAdapter
                     ApplySettingIfRunning(
                         () => process.MaxWorkingSet = (nint)resourcePolicy.MaxWorkingSet);
             }
+#pragma warning restore CA1416
 
             ApplySettingIfRunning(() => process.PriorityClass = resourcePolicy.PriorityClass);
             ApplySettingIfRunning(
@@ -197,6 +201,7 @@ internal partial class UnixProcessControlAdapter : BaseProcessControlAdapter
         // credential is unsupported on Unix-like systems. ProcessConfiguration.Credential
         // defaults to the non-null UserCredential.Null sentinel, so a null check alone
         // would reject every default-configuration process start on Unix.
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         bool hasCredential = credential.UserName is not null
                              || credential.Domain is not null
