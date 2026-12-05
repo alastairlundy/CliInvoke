@@ -358,9 +358,16 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
     /// <remarks>
     ///     Using Shell Execution whilst also Redirecting Standard Input will throw an Exception.
     ///     This is a known issue with the System Process class.
+    ///     <para>
+    ///         This member is obsolete and will be removed in CliInvoke 4.0, where standard input is
+    ///         exposed exclusively as a <c>PipeSource</c> init property. Migrate with
+    ///         <c>PipeSource.FromStream</c> (for example, <c>PipeSource.FromStream(streamWriter.BaseStream)</c>).
+    ///         See <see href="https://github.com/alastairlundy/CliInvoke/blob/main/docs/adr/0004-standard-input-supersede.md">ADR 0004</see>.
+    ///     </para>
     /// </remarks>
     /// <seealso
     ///     href="https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.processstartinfo.redirectstandardinput" />
+    [Obsolete("SetStandardInputPipe is superseded by the PipeSource stdin property and will be removed in CliInvoke 4.0. Migrate with PipeSource.FromStream, for example PipeSource.FromStream(streamWriter.BaseStream). See ADR 0004.", DiagnosticId = "CLIINV0001")]
     public IProcessConfigurationBuilder SetStandardInputPipe(StreamWriter source)
     {
         ArgumentNullException.ThrowIfNull(source);

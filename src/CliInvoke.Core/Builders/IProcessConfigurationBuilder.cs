@@ -107,6 +107,13 @@ public interface IProcessConfigurationBuilder
     /// </summary>
     /// <param name="source">The source to use for the Standard Input pipe.</param>
     /// <returns>The new ProcessConfigurationBuilder with the specified Standard Input pipe source.</returns>
+    /// <remarks>
+    ///     This member is obsolete and will be removed in CliInvoke 4.0, where standard input is
+    ///     exposed exclusively as a <c>PipeSource</c> init property. Migrate with
+    ///     <c>PipeSource.FromStream</c> (for example, <c>PipeSource.FromStream(streamWriter.BaseStream)</c>).
+    ///     See <see href="https://github.com/alastairlundy/CliInvoke/blob/main/docs/adr/0004-standard-input-supersede.md">ADR 0004</see>.
+    /// </remarks>
+    [Obsolete("SetStandardInputPipe is superseded by the PipeSource stdin property and will be removed in CliInvoke 4.0. Migrate with PipeSource.FromStream, for example PipeSource.FromStream(streamWriter.BaseStream). See ADR 0004.", DiagnosticId = "CLIINV0001")]
     IProcessConfigurationBuilder SetStandardInputPipe(StreamWriter source);
 
     /// <summary>

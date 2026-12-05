@@ -28,7 +28,7 @@ From repo root (see `.github/workflows/test.yml`):
 
 Other gates/quirks:
 - **XML doc comments are build errors**: `Directory.Build.props` escalates CS1574/1580/1581/1584/1658/1734/1762 to errors. Keep `<summary>`/`<paramref>`/`<see>` valid on public API.
-- **`ImplicitUsings` disabled**; `LangVersion` 14; Nullable enabled. Style: `src/.editorconfig` (no `var` for built-ins, separate using groups, 100-col max).
+- **`ImplicitUsings` disabled**; language version follows the per-TFM MSBuild default (C# 14 on `net10.0`, C# 15 on `net11.0`); no project pins `LangVersion`. Nullable enabled. Style: `src/.editorconfig` (no `var` for built-ins, separate using groups, 100-col max).
 - **Central Package Management**: `src/`, `tests/`, `benchmarks/` each have their own `Directory.Packages.props`. New `PackageReference` requires a matching `PackageVersion` there, no `Version=` attributes in csprojs.
 - **AOT & trimming**: src packages are `IsAotCompatible` + `IsTrimmable`. Avoid reflection-dependent APIs.
 
@@ -43,7 +43,7 @@ Three patterns, documented in `DESIGN_PATTERNS.md` (includes a decision tree):
 - Load the `cliinvoke-pattern-validator` skill when adding or changing invocation code.
 
 ## Resource disposal
-Exactly **four** `IDisposable` types: `IExternalProcess`, `UserCredential`, `UserCredentialSpec`, `ProcessConfigurationBuilder` (see README "Resource Disposal"). `ProcessConfiguration` is not disposable; `StandardInput`/`UserCredential` placed inside it remain the caller's responsibility.
+Exactly **four** Resource-Owning `IDisposable` types: `IExternalProcess`, `UserCredential`, `UserCredentialSpec`, `ProcessConfigurationBuilder` (see README "Resource Disposal"). A fifth type, `ProcessExceptionInfo<T>`, implements `IDisposable` but owns nothing: its `Dispose()` is a no-op and never disposes the caller-owned `Credential` it exposes. `ProcessConfiguration` is not disposable; `StandardInput`/`UserCredential` placed inside it remain the caller's responsibility.
 
 ## Domain conventions (details in GLOSSARY.md, do not "fix" these)
 - `FilePathResolver.ResolveFilePath` (formerly `FilePathResolverBase`): PATH lookup first, then a single-level, non-recursive directory fallback, a performance contract; reordering requires a new ADR.
