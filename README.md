@@ -191,6 +191,8 @@ For the full guide, constructor details, the `IProcessMiddleware` contract, DI c
 > For `ProcessConfigurationBuilder`, the user remains responsible for disposing any `Credential` and `StandardInput` they supply to it. The builder does not dispose caller-provided credential/stdin resources.
 >
 > `ProcessConfiguration` is a plain immutable value object and does **not** implement `IDisposable`. The `StandardInput` (`StreamWriter`) and `UserCredential` you place inside it remain **your** responsibility to dispose. CliInvoke never disposes them on your behalf.
+>
+> A fifth public type, `ProcessExceptionInfo<TProcessResult>`, implements `IDisposable` but owns nothing. Its `Dispose()` is a no-op, and it never disposes the `Credential` it exposes, which stays the shared, caller-owned reference from the originating `ProcessConfiguration`. It is not a Resource-Owning Type, so it needs no disposal.
 
 For the full disposal reference, ownership rules, disposal patterns, and a checklist, see the **[Resource Disposal Guide](https://alastairlundy.github.io/CliInvoke/docs/guides/resource-disposal/)**.
 
