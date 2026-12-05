@@ -28,6 +28,7 @@ public class UserCredential : IEquatable<UserCredential>, IDisposable
     /// </summary>
     public UserCredential()
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         Domain = null;
         UserName = null;
@@ -50,6 +51,7 @@ public class UserCredential : IEquatable<UserCredential>, IDisposable
         bool? loadUserProfile
     )
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         Domain = domain;
         UserName = username;
@@ -91,6 +93,7 @@ public class UserCredential : IEquatable<UserCredential>, IDisposable
     /// </summary>
     public void Dispose()
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         Password?.Dispose();
 #pragma warning restore CA1416
@@ -106,6 +109,7 @@ public class UserCredential : IEquatable<UserCredential>, IDisposable
     /// </returns>
     public bool Equals(UserCredential? other)
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         if (other is null)
             return false;
@@ -186,6 +190,7 @@ public class UserCredential : IEquatable<UserCredential>, IDisposable
     /// <returns>The hash code for the current user credential.</returns>
     public override int GetHashCode()
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         // If all non-secret fields are null, return a consistent hash code
         if (Domain is null && UserName is null && LoadUserProfile is null)

@@ -91,7 +91,7 @@ public static class PlatformMiddlewareExtensions
         ///     <see cref="ShellMiddlewareOptions"/> (registered by <c>AddCliInvokeSpecializations</c>).
         ///     The detected shell determines how the original command is wrapped: cmd runs it via
         ///     <c>/c</c>, pwsh and Windows PowerShell via
-        ///     <see cref="PowerShellMiddleware.PowerShellRunnerArgs"/> (equivalent to
+        ///     <see cref="ShellRunnerArgs.Args"/> (equivalent to
         ///     <c>-NoProfile -NonInteractive -Command</c>, the same switch set
         ///     <c>UsePowerShell()</c> uses), and any other detected shell (for example sh or bash)
         ///     is wrapped as a POSIX shell invoked with <c>-c</c>.

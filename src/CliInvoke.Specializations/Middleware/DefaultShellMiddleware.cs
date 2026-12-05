@@ -15,7 +15,7 @@ namespace CliInvoke.Specializations.Middleware;
 ///     Middleware that resolves the system default shell at invocation time (via
 ///     <see cref="IShellDetector"/>) and rewrites the <see cref="InvocationContext.Configuration"/>
 ///     to execute the original command inside it. PowerShell targets are wrapped with the shared
-///     <see cref="PowerShellMiddleware.PowerShellRunnerArgs"/> switch set,
+///     <see cref="ShellRunnerArgs.Args"/> switch set,
 ///     cmd with <c>/c</c>, and any other detected shell with <c>-c</c>.
 /// </summary>
 /// <remarks>
@@ -105,9 +105,7 @@ internal sealed class DefaultShellMiddleware : IProcessMiddleware
             string runnerArgs = kind switch
             {
                 ShellKind.Cmd => "/c",
-#pragma warning disable CA1416
-                ShellKind.PowerShell => PowerShellMiddleware.PowerShellRunnerArgs,
-#pragma warning restore CA1416
+                ShellKind.PowerShell => ShellRunnerArgs.Args,
                 _ => "-c",
             };
 

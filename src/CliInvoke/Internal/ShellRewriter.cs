@@ -7,8 +7,6 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#pragma warning disable CA1416
-
 using System.Linq;
 using System.Text;
 
@@ -469,5 +467,3 @@ internal static class ShellRewriter
         }
     }
 }
-
-#pragma warning restore CA1416

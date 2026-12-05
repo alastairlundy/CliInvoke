@@ -40,6 +40,7 @@ public class ProcessResourcePolicy : IEquatable<ProcessResourcePolicy>
             ArgumentOutOfRangeException.ThrowIfNegative((nint)minWorkingSet,
                 nameof(minWorkingSet));
 
+            // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
             MinWorkingSet = minWorkingSet;
 #pragma warning restore CA1416
@@ -70,12 +71,18 @@ public class ProcessResourcePolicy : IEquatable<ProcessResourcePolicy>
         }
 
         if (maxWorkingSet is not null)
+        {
+            // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
             MaxWorkingSet = maxWorkingSet;
-
-        ProcessorAffinity = processorAffinity ??
 #pragma warning restore CA1416
+        }
+
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
+#pragma warning disable CA1416
+        ProcessorAffinity = processorAffinity ??
                             GetAllProcessorAffinityMask();
+#pragma warning restore CA1416
 
         PriorityClass = priorityClass;
         EnablePriorityBoost = enablePriorityBoost;
@@ -150,6 +157,7 @@ public class ProcessResourcePolicy : IEquatable<ProcessResourcePolicy>
         if (other is null)
             return false;
 
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         return ProcessorAffinity == other.ProcessorAffinity
                && PriorityClass == other.PriorityClass
@@ -184,6 +192,7 @@ public class ProcessResourcePolicy : IEquatable<ProcessResourcePolicy>
     /// <returns>The hash code for the current ProcessResourcePolicy.</returns>
     public override int GetHashCode()
     {
+        // Public members carry platform attributes but are inert data flow; a platform guard here would silently drop caller-supplied values on other platforms.
 #pragma warning disable CA1416
         return HashCode.Combine(
             ProcessorAffinity,

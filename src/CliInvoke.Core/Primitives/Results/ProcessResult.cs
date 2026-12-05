@@ -54,9 +54,7 @@ public class ProcessResult : IEquatable<ProcessResult>
         ExitTime = exitTime;
         ProcessId = processId;
         Canceled = canceled;
-#pragma warning disable CA1416
         Signal = signal;
-#pragma warning restore CA1416
     }
 
     /// <summary>
@@ -125,7 +123,6 @@ public class ProcessResult : IEquatable<ProcessResult>
         if (other.GetType() != GetType())
             return false;
 
-#pragma warning disable CA1416
         return ExitCode == other.ExitCode
                && PathsEqual(ExecutedFilePath, other.ExecutedFilePath)
                && ProcessId == other.ProcessId
@@ -133,7 +130,6 @@ public class ProcessResult : IEquatable<ProcessResult>
                && ExitTime == other.ExitTime
                && Canceled == other.Canceled
                && Signal == other.Signal;
-#pragma warning restore CA1416
     }
 
     /// <summary>
@@ -161,7 +157,6 @@ public class ProcessResult : IEquatable<ProcessResult>
     /// <returns>The hash code for the current ProcessResult.</returns>
     public override int GetHashCode()
     {
-#pragma warning disable CA1416
         HashCode hash = new();
         hash.Add(ExitCode);
         hash.Add(PathHashCode(ExecutedFilePath));
@@ -171,7 +166,6 @@ public class ProcessResult : IEquatable<ProcessResult>
         hash.Add(Canceled);
         hash.Add(Signal);
         return hash.ToHashCode();
-#pragma warning restore CA1416
     }
 
     /// <summary>

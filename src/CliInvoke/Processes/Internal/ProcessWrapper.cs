@@ -242,9 +242,7 @@ internal class ProcessWrapper : Process
 
             try
             {
-#pragma warning disable CA1416
                 ProcessControlAdapter.SetResourcePolicy(this, ResourcePolicy);
-#pragma warning restore CA1416
             }
             catch (InvalidOperationException)
             {
