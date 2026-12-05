@@ -1,13 +1,13 @@
 # Decision Ledger for CliInvoke v4 improvements
 
-Session: technical-grilling over the v4 improvements plan (R7-R10 of `CliInvoke_Improvement_Report.md`), re-baselined against repo state v3 `3.0.0-beta.2`.
+Session: technical-grilling over the v4 improvements plan items R7-R10, re-baselined against repo state v3 `3.0.0-beta.2`.
 
 ### [D001] - session goal
 
 - **Driver**: the user wants the v4 capability-catch-up plan pressure-tested and resolved into implementable decisions.
 - **Resolved Answer**: "Grill me on v4 improvements plan". "Scope is just R7 through R10"
 - **Normalized Requirement**: The session shall resolve the four open v4 plan items, R7 (event stream), R8 (PipeSource/PipeTarget), R9 (fluent handle), R10 (UserCredential/SecureString), into decision records that an implementer can act on without re-asking the user.
-- **Constraints**: track: concept-then-implementation (default; user may override). Scope limited to R7-R10. Out of scope: R1/R2/R3/R5/R6 (locked, already implemented in v3 beta.2), R4 remainder (beta to GA), R11, R12, AddCliInvoke package location, unreported disposables (`ProcessExceptionInfo<T>`, `ProcessConfigurationBuilder`) except where R9 directly involves the builder. Prior ledger `DECISIONS-CliInvoke-middleware-deepening.md` decisions constrain where cited. Ledger path confirmed by proposal with no objection: `docs/decisions/DECISIONS-CliInvoke-v4-improvements.md`.
+- **Constraints**: track: concept-then-implementation (default; user may override). Scope limited to R7-R10. Out of scope: R1/R2/R3/R5/R6 (locked, already implemented in v3 beta.2), R4 remainder (beta to GA), R11, R12, AddCliInvoke package location, unreported disposables (`ProcessExceptionInfo<T>`, `ProcessConfigurationBuilder`) except where R9 directly involves the builder. Ledger path confirmed by proposal with no objection: `docs/decisions/DECISIONS-CliInvoke-v4-improvements.md`.
 
 ### [I001] - streaming concept
 
@@ -224,8 +224,8 @@ Session: technical-grilling over the v4 improvements plan (R7-R10 of `CliInvoke_
 ### [T009] - downstream consumer
 
 - **Driver**: the user wants to take the artifacts and drive downstream work themselves.
-- **Resolved Answer**: "Manual handoff", blueprint filename `IMPLEMENTATION-CliInvoke_Improvement_Report.md` at the repo root confirmed by no objection
-- **Normalized Requirement**: The blueprint shall be written to `IMPLEMENTATION-CliInvoke_Improvement_Report.md` at the repo root; no automated ticket or issue decomposition follows; the user drives downstream work.
+- **Resolved Answer**: "Manual handoff", blueprint filename `IMPLEMENTATION-CliInvoke_Improvement_Report.md` confirmed by no objection (later relocated to `docs/`)
+- **Normalized Requirement**: The blueprint shall be written to `IMPLEMENTATION-CliInvoke_Improvement_Report.md`; no automated ticket or issue decomposition follows; the user drives downstream work.
 - **Constraints**: The agent does not launch downstream workflows.
 - **Cites**: T008
 
@@ -253,7 +253,7 @@ Are there any tickets where the `Blocked by` chain or Independent/Collaborative 
 - **Driver**: the user wants the open pipe/streaming semantics surfaced during the CliWrap-shape review resolved into ledger records and the blueprint amended.
 - **Resolved Answer**: "Grill me on these decisions". Five proposed branches confirmed open; ledger continuation into `DECISIONS-CliInvoke-v4-improvements.md`; track: concept-then-implementation with a blueprint amendment (§2.3-2.7) as the Phase 2 output.
 - **Normalized Requirement**: The session shall resolve the pipe-attachment, redirection-flag, streaming-tee, pipe-shape, and Merge-semantics decisions and record them in this ledger for the blueprint amendment to cite.
-- **Constraints**: The linked spec `CliInvoke_Improvement_Report.md` is absent from disk; spec references cite `IMPLEMENTATION-CliInvoke_Improvement_Report.md` §sections and ledger anchors. All five initial branches confirmed open (user: "All 5 are open"). Branch ID plan: goal `D008`; branches `D009`-`D013`; user-added branches on release timing and `ExternalProcess` event handlers appended after.
+- **Constraints**: spec references cite `IMPLEMENTATION-CliInvoke_Improvement_Report.md` §sections and ledger anchors. All five initial branches confirmed open (user: "All 5 are open"). Branch ID plan: goal `D008`; branches `D009`-`D013`; user-added branches on release timing and `ExternalProcess` event handlers appended after.
 
 ### [D009] - stdin mechanism fate
 
