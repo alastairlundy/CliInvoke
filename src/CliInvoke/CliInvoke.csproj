@@ -5,8 +5,6 @@
         <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <Nullable>enable</Nullable>
         <ImplicitUsings>disable</ImplicitUsings>
-        <!-- See CliInvoke.Core.csproj: CLIINV0001 is the StandardInput obsolescence id (ADR 0004). -->
-        <NoWarn>$(NoWarn);CLIINV0001</NoWarn>
         <Title>CliInvoke</Title>
         <Authors>AlastairLundy</Authors>
         <Description>Run external processes in C# without System.Diagnostics.Process footguns. Mockable abstractions, DI, and middleware included.</Description>

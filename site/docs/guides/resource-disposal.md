@@ -60,15 +60,6 @@ A type not listed in the table above may still implement
 buffers; check its own documentation before assuming no disposal is
 needed.
 
-One type does exactly that today:
-`ProcessExceptionInfo<TProcessResult>`
-(`src/CliInvoke.Core/Exceptions/ProcessExceptionInfo.cs`) implements
-`IDisposable` but owns nothing. Its `Dispose()` only calls
-`GC.SuppressFinalize`, and it never disposes the `Credential` it
-exposes, which stays the shared, caller-owned reference from the
-originating `ProcessConfiguration`. It is not a Resource-Owning Type
-and needs no disposal.
-
 ### `ProcessConfiguration` – caller-owned resources
 
 Defined in `src/CliInvoke.Core/Primitives/ProcessConfiguration.cs`.
@@ -438,4 +429,3 @@ following:
   - `src/CliInvoke.Core/Processes/IExternalProcess.cs`
   - `src/CliInvoke.Core/Primitives/UserCredential.cs`
   - `src/CliInvoke.Core/Configuration/UserCredentialSpec.cs`
-  - `src/CliInvoke.Core/Exceptions/ProcessExceptionInfo.cs`

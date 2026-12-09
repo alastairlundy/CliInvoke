@@ -4,8 +4,6 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <Nullable>enable</Nullable>
-        <!-- See CliInvoke.Core.csproj: CLIINV0001 is the StandardInput obsolescence id (ADR 0004). -->
-        <NoWarn>$(NoWarn);CLIINV0001</NoWarn>
         <Title>CliInvoke.Specializations</Title>
         <Authors>AlastairLundy</Authors>
         <Copyright>Copyright (c) 2024-2026 Alastair Lundy</Copyright>

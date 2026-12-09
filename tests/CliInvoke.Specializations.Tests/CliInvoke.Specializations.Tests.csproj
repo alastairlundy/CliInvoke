@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <LangVersion>14</LangVersion>
     <PackageId>CliInvoke.Specializations.Tests</PackageId>
     <Authors>CliInvoke.Specializations.Tests</Authors>
     <UseTestingPlatformRunner>true</UseTestingPlatformRunner>
