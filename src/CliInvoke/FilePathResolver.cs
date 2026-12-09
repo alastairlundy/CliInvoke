@@ -16,9 +16,8 @@ namespace CliInvoke;
 
 /// <summary>
 /// The default implementation of <see cref="IFilePathResolver"/>, providing
-/// the standard PATH-lookup and directory-fallback strategies: PATH first, then
-/// a single-level, non-recursive search of the inferred base directory
-/// (see GLOSSARY.md Design Decision 1).
+/// the standard PATH-lookup and directory-recursion strategies (PATH first, then
+/// directory recursion (see GLOSSARY.md Design Decision 1).
 /// </summary>
 public class FilePathResolver : IFilePathResolver
 {
@@ -30,7 +29,7 @@ public class FilePathResolver : IFilePathResolver
     /// <exception cref="FileNotFoundException">Thrown if the file path does not exist or cannot be located.</exception>
     /// <exception cref="PlatformNotSupportedException">Thrown if run on an unsupported platform.</exception>
     /// <remarks>
-    /// Rooted (absolute) paths are not searched in PATH or the directory fallback;
+    /// Rooted (absolute) paths are not searched in PATH or the directory-recursion fallback;
     /// they are returned only when the file exists, and otherwise raise the same
     /// <see cref="FileNotFoundException" /> that the fallback strategies use.
     /// </remarks>
@@ -199,6 +198,10 @@ public class FilePathResolver : IFilePathResolver
         try
         {
             directoryPath = Path.GetDirectoryName(filePathToResolve) ?? filePathToResolve.Remove(index, fileName.Length);
+
+            if (directoryPath.Length == 0)
+                //TODO: Provide exception details for this exception.
+                throw new Exception();
         }
         catch (Exception)
         {
@@ -206,17 +209,12 @@ public class FilePathResolver : IFilePathResolver
             // path inference (e.g., ArgumentOutOfRangeException when filename not found in path, or when Path.GetDirectoryName
             // returns null and string operations fail). Broad catch acceptable here as LocateFileFromDirectory is not Try*-governed
             // but serves as a fallback for the main resolution flow.
-            directoryPath = string.Empty;
-        }
-
-        if (directoryPath.Length == 0)
-        {
             directoryPath = Environment.CurrentDirectory;
         }
         
         DirectoryInfo directory = new(directoryPath);
 
-        // Limit the enumeration to the immediate directory (no recursion). A single-level lookup is sufficient for the directory
+        // Limit the enumeration to the immediate directory (no recursion). A single-level lookup is sufficient for the directory-recursion
         // fallback and avoids enumerating unrelated files.
         FileInfo? file = directory.EnumerateFiles("*", new EnumerationOptions
             {
