@@ -44,6 +44,22 @@ public static class ProcessExitConfigurationCreationExtensions
         /// <param name="cancellationExitBehaviour">The behaviour to apply when the process is cancelled. Defaults to <see cref="ProcessExitBehaviour.GracefulExit"/>.</param>
         /// <param name="suppressExceptions">Indicates whether exceptions should be suppressed during the process exit. Defaults to false.</param>
         /// <returns>A configured <see cref="ProcessExitConfiguration"/> instance with the specified settings.</returns>
+        /// <remarks>
+        /// <paramref name="suppressExceptions" /> controls two settings at once. When it is
+        /// <see langword="false" />, unexpected-exit exceptions are allowed
+        /// (<see cref="ProcessExceptionBehaviour.AllowExceptionsIfUnexpected" />) and
+        /// <see cref="ProcessExitConfiguration.CancellationThrowsException" /> is set to
+        /// <see langword="true" />, so cancellation raises an
+        /// <see cref="OperationCanceledException" />. When it is
+        /// <see langword="true" />, unexpected-exit exceptions are suppressed and
+        /// <see cref="ProcessExitConfiguration.CancellationThrowsException" /> is
+        /// <see langword="false" />.
+        /// This differs from the constructor default, where
+        /// <see cref="ProcessExitConfiguration.CancellationThrowsException" /> is
+        /// <see langword="false" />. To allow unexpected-exit exceptions without throwing
+        /// on cancellation, use the <see cref="ProcessExitConfiguration" /> constructor
+        /// directly.
+        /// </remarks>
         public static ProcessExitConfiguration Create(ProcessTimeoutPolicy timeoutPolicy,
             ProcessExitBehaviour cancellationExitBehaviour = ProcessExitBehaviour.GracefulExit,
             bool suppressExceptions = false)

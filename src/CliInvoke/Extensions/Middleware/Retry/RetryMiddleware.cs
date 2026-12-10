@@ -17,7 +17,23 @@ namespace CliInvoke.Extensions.Middleware.Retry;
 ///     <para>
 ///         Retries apply only to results classified as retryable by the configured
 ///         <see cref="IRetryClassifier"/>. Exceptions thrown by the downstream pipeline propagate
-///         directly to the caller without being retried.
+///         directly to the caller without being retried. Cancellation of the backoff delay surfaces
+///         as <see cref="CliInvokeCanceledException"/> with the original
+///         <see cref="OperationCanceledException"/> as its inner exception. It does not consume a
+///         retry attempt and is not swallowed.
+///     </para>
+///     <para>
+///         Standard input replay: when the configured input stream is seekable, its position is
+///         recorded before the first attempt. The first attempt reads from that position, and each
+///         retry starts from position 0 so the payload is replayed. The recorded position is
+///         restored when the retry loop ends, on success, on exhausted attempts, and when an
+///         exception escapes. A non-seekable stream is neither rewound nor restored; a retry with
+///         such a stream throws <see cref="InvalidOperationException"/> where the retry starts.
+///     </para>
+///     <para>
+///         <see cref="MiddlewareItems"/> persist across attempts. This middleware does not clear
+///         <see cref="InvocationContext.Result"/> between attempts. A downstream link that returns
+///         without setting a result leaves the previous attempt's result in place.
 ///     </para>
 ///     <para>
 ///         Retries by default for classified (retryable) failures; callers should avoid this middleware
@@ -72,36 +88,55 @@ internal sealed class RetryMiddleware : IProcessMiddleware
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
+        Stream? source = context.Configuration.StandardInput?.BaseStream;
+        bool restorePosition = source is not null && source.CanSeek;
+        long originalPosition = restorePosition ? source!.Position : 0;
         int attempts = 0;
 
-        do
+        try
         {
-            if (attempts > 0)
-                ResetStandardInputForRetry(context);
+            do
+            {
+                if (attempts > 0)
+                    ResetStandardInputForRetry(context);
 
-            await next(context).ConfigureAwait(false);
+                await next(context).ConfigureAwait(false);
 
-            attempts++;
+                attempts++;
 
-            if (context.Result is null)
-                return;
+                if (context.Result is null)
+                    return;
 
-            if (!_retryClassifier.ShouldRetry(context.Result))
-                return;
+                if (!_retryClassifier.ShouldRetry(context.Result))
+                    return;
 
-            if (attempts >= _options.MaxAttempts)
-                return;
+                if (attempts >= _options.MaxAttempts)
+                    return;
 
-            TimeSpan delay = ComputeDelay(attempts, _options);
+                TimeSpan delay = ComputeDelay(attempts, _options);
 
-            await Task.Delay(delay, context.CancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(delay, context.CancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException exception)
+                {
+                    throw NormalizeBackoffCancellation(exception);
+                }
+            }
+            while (attempts < _options.MaxAttempts);
         }
-        while (attempts < _options.MaxAttempts);
+        finally
+        {
+            if (restorePosition)
+                source!.Position = originalPosition;
+        }
     }
 
     // A previous attempt's stdin copy consumed the source stream to its end; replaying without
     // rewinding would send empty input to the child. Non-seekable sources cannot be rewound, so
     // they fail loudly here - at the moment a retry would occur - instead of silently corrupting.
+    // InvokeAsync restores the caller's position after the loop when the stream is seekable.
     private static void ResetStandardInputForRetry(InvocationContext context)
     {
         Stream? source = context.Configuration.StandardInput?.BaseStream;
@@ -117,6 +152,13 @@ internal sealed class RetryMiddleware : IProcessMiddleware
 
         throw new InvalidOperationException(Resources.Exceptions_RetryMiddleware_NonSeekableStandardInput);
     }
+
+    // Task.Delay's cancellation comes from this middleware's backoff wait, not a child process.
+    // Wrap it in the exception the process pipeline uses for caller cancellation, keeping the
+    // original exception and token for diagnostics.
+    private static CliInvokeCanceledException NormalizeBackoffCancellation(
+        OperationCanceledException exception)
+        => new(exception.Message, exception, exception.CancellationToken, 0, null, TimeSpan.Zero);
 
     // The maximum delay Task.Delay accepts; larger values throw ArgumentOutOfRangeException.
     // ComputeDelay clamps to this so an aggressive exponential configuration cannot break the retry loop.

@@ -36,9 +36,15 @@ start-only members do not.
 | Buffered: `CliRun.RunBufferedAsync`, `IProcessInvoker.ExecuteBufferedAsync` | Yes | During `CaptureBufferedResultAsync`, concurrently with output capture. |
 | `IExternalProcess.StartAsync(CancellationToken)` | Yes | After launch, before the call returns. |
 | `IExternalProcess.StartAsync(ProcessConfiguration, CancellationToken)` | Yes | After launch, before the call returns. |
-| `IExternalProcess.CaptureBufferedResultAsync(...)` | Yes | Alongside the output drain and the wait for exit. |
+| `IExternalProcess.CaptureBufferedResultAsync(...)` | Yes, unless a start already piped it | Alongside the output drain and the wait for exit. |
 | `IExternalProcess.Start()` | No | Never; start-only by design (see below). |
 | `CliRun.FireAndForget` | No | Never; it returns the process id immediately. |
+
+Stdin is piped at most once per process. After `StartAsync` pipes it and
+closes the child's write end, a later `CaptureBufferedResultAsync` skips the
+copy. Both compositions work: `StartAsync` followed by
+`CaptureBufferedResultAsync`, or `Start` followed by
+`CaptureBufferedResultAsync`, where the capture performs the copy.
 
 `StartAsync` returns at launch, not at exit. It completes once the
 process is running and the stdin copy has been delivered, and it never

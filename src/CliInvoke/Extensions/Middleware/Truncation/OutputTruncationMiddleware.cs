@@ -16,9 +16,11 @@ namespace CliInvoke.Extensions.Middleware.Truncation;
 /// <remarks>
 ///     The cap is written via <see cref="InvocationContext.WithExitConfiguration"/> so that the
 ///     buffered-capture path (which runs downstream of this link) can truncate each stream as it is
-///     read. This middleware only writes the cap; it does not perform truncation itself. It is ordered
-///     upstream of <c>LoggingMiddleware</c> so logs reflect already-capped output. Does not
-///     apply to <c>IExternalProcess</c> (middleware does not flow there).
+///     read. When the invocation already carries a cap, the smaller of that cap and
+///     <see cref="TruncationOptions.MaxBytes"/> is written. This middleware only writes the cap;
+///     it does not perform truncation itself. It is ordered upstream of <c>LoggingMiddleware</c>
+///     so logs reflect already-capped output. Does not apply to <c>IExternalProcess</c>
+///     (middleware does not flow there).
 /// </remarks>
 internal sealed class OutputTruncationMiddleware : IProcessMiddleware
 {
@@ -40,8 +42,13 @@ internal sealed class OutputTruncationMiddleware : IProcessMiddleware
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
+        long? existingCap = context.ExitConfiguration.MaxBufferedOutputBytes;
+        long cap = existingCap is { } current
+            ? Math.Min(current, _options.MaxBytes)
+            : _options.MaxBytes;
+
         await next(context.WithExitConfiguration(
             ProcessExitConfiguration.WithMaxBufferedOutputBytes(
-                context.ExitConfiguration, _options.MaxBytes))).ConfigureAwait(false);
+                context.ExitConfiguration, cap))).ConfigureAwait(false);
     }
 }

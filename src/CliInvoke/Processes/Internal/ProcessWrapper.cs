@@ -576,7 +576,11 @@ internal class ProcessWrapper : Process
             finally
             {
                 // In the finally so EOF is delivered on every exit path; see remarks above.
-                _cachedStdInWriter?.Close();
+                // Close the cached writer so EOF is delivered even if the child exited
+                // during the copy and the StandardInput property now throws. The
+                // property is a fallback for starts that could not cache the writer.
+                StreamWriter writer = _cachedStdInWriter ?? StandardInput;
+                writer.Close();
             }
         }
     }

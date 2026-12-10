@@ -79,8 +79,33 @@ internal static class PathEnvironmentVariable
                     x = $"{x.Substring(0, homeTokenIndex)}{userProfile}{x[(homeTokenIndex + homeToken.Length)..]}";
                 }
 
-                return x.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return TrimNonRootEntry(x);
             });
+    }
+
+    /// <summary>
+    /// Preserves PATH entries that are only a filesystem root.
+    /// </summary>
+    /// <param name="entry">The expanded PATH entry.</param>
+    /// <returns>
+    /// <paramref name="entry"/> unchanged when it is a root, such as <c>/</c> or <c>C:\</c>
+    /// with repeated trailing separators. Other entries have trailing directory separators
+    /// removed.
+    /// </returns>
+    /// <remarks>
+    /// Trimming a root changes its meaning. <c>C:\</c> becomes the drive-relative <c>C:</c>,
+    /// and <c>/</c> becomes the empty string, which means the current directory.
+    /// </remarks>
+    private static string TrimNonRootEntry(string entry)
+    {
+        string trimmed = entry.TrimEnd(
+            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        bool isRoot = trimmed.Length == 0
+            || (Path.IsPathRooted(trimmed)
+                && string.Equals(Path.GetPathRoot(trimmed), trimmed, StringComparison.Ordinal));
+
+        return isRoot ? entry : trimmed;
     }
 
     /// <summary>

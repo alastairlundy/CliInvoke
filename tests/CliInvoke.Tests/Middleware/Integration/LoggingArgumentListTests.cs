@@ -14,10 +14,10 @@ using LoggingMiddleware = CliInvoke.Extensions.Middleware.Logging.LoggingMiddlew
 namespace CliInvoke.Tests.Middleware.Integration;
 
 /// <summary>
-///     Verifies that <see cref="LoggingMiddleware"/> logs a truthful argument string when the
-///     caller populated <see cref="ProcessConfiguration.ArgumentList"/> instead of
-///     <see cref="ProcessConfiguration.Arguments"/> (the shell-wrapped / ArgumentList path),
-///     and that redaction still applies across the joined list.
+///     Verifies that <see cref="LoggingMiddleware"/> logs the joined
+///     <see cref="ProcessConfiguration.ArgumentList"/> when it is non-empty, even when
+///     <see cref="ProcessConfiguration.Arguments"/> is also set. Also covers redaction of
+///     values after whitespace, <c>=</c>, and <c>:</c> separators.
 /// </summary>
 public class LoggingArgumentListTests
 {
@@ -88,17 +88,76 @@ public class LoggingArgumentListTests
     }
 
     [Test]
-    public async Task InvokeAsync_LogsSanitizedArguments_WhenArgumentsIsNonEmpty()
+    public async Task InvokeAsync_LogsJoinedArgumentList_WhenArgumentsIsNonEmpty()
     {
         ProcessConfiguration configuration = new("tool.exe", "--password hunter2")
         {
-            ArgumentList = ["--ignored", "value"],
+            ArgumentList = ["--public", "value"],
+        };
+
+        string message = await InvokeAndCaptureEntryAsync(configuration).ConfigureAwait(true);
+
+        await Assert.That(message.Contains("--public value")).IsTrue();
+        await Assert.That(message.Contains("--password")).IsFalse();
+        await Assert.That(message.Contains("hunter2")).IsFalse();
+    }
+
+    [Test]
+    public async Task InvokeAsync_RedactsSensitiveValues_WhenBothArgumentSourcesAreSet()
+    {
+        ProcessConfiguration configuration = new("tool.exe", "--password ignored")
+        {
+            ArgumentList = ["--password", "hunter2"],
         };
 
         string message = await InvokeAndCaptureEntryAsync(configuration).ConfigureAwait(true);
 
         await Assert.That(message.Contains("--password ***")).IsTrue();
         await Assert.That(message.Contains("hunter2")).IsFalse();
-        await Assert.That(message.Contains("--ignored")).IsFalse();
+        await Assert.That(message.Contains("ignored")).IsFalse();
+    }
+
+    [Test]
+    public async Task InvokeAsync_RedactsSensitiveValues_AfterColonSeparator()
+    {
+        ProcessConfiguration configuration = new("tool.exe", "--password: hunter2");
+
+        string message = await InvokeAndCaptureEntryAsync(configuration).ConfigureAwait(true);
+
+        await Assert.That(message.Contains("--password: ***")).IsTrue();
+        await Assert.That(message.Contains("hunter2")).IsFalse();
+    }
+
+    [Test]
+    public async Task InvokeAsync_RedactsSensitiveValues_AfterEqualsSeparator()
+    {
+        ProcessConfiguration configuration = new("tool.exe", "--password=hunter2");
+
+        string message = await InvokeAndCaptureEntryAsync(configuration).ConfigureAwait(true);
+
+        await Assert.That(message.Contains("--password=***")).IsTrue();
+        await Assert.That(message.Contains("hunter2")).IsFalse();
+    }
+
+    [Test]
+    public async Task InvokeAsync_RedactsSingleCharacterSecret()
+    {
+        ProcessConfiguration configuration = new("tool.exe", "--token q");
+
+        string message = await InvokeAndCaptureEntryAsync(configuration).ConfigureAwait(true);
+
+        await Assert.That(message.Contains("--token ***")).IsTrue();
+        await Assert.That(message.Contains("token q")).IsFalse();
+    }
+
+    [Test]
+    public async Task InvokeAsync_RedactsSecretBeginningWithDash()
+    {
+        ProcessConfiguration configuration = new("tool.exe", "--api-key -abc123");
+
+        string message = await InvokeAndCaptureEntryAsync(configuration).ConfigureAwait(true);
+
+        await Assert.That(message.Contains("--api-key ***")).IsTrue();
+        await Assert.That(message.Contains("-abc123")).IsFalse();
     }
 }

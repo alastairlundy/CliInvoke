@@ -224,7 +224,10 @@ public static class AddCliInvokeExtensions
         ///     so that a consumer-supplied registration for any of these types takes precedence. The
         ///     middleware lifetimes match the invoker lifetime to avoid capturing scoped services into a
         ///     singleton. <see cref="LoggingMiddleware"/> falls back to <see cref="NullLogger{T}.Instance"/>
-        ///     when no <see cref="ILogger{T}"/> is registered. Platform middleware
+        ///     when no <see cref="ILogger{T}"/> is registered. It resolves an optional
+        ///     <c>Func&lt;string?, string&gt;</c> from the container and passes it to the
+        ///     constructor as the redactor. Register that delegate in DI to use a central redactor
+        ///     such as Microsoft's <c>Microsoft.Extensions.Compliance.Redaction</c>. Platform middleware
         ///     (<c>PowerShellMiddleware</c>, <c>CmdMiddleware</c>) is not registered here; users of the
         ///     CliInvoke.Specializations package register it via that package's
         ///     <c>AddCliInvokeSpecializations</c>.
@@ -235,7 +238,8 @@ public static class AddCliInvokeExtensions
             services.TryAdd(ServiceDescriptor.Describe(
                 typeof(LoggingMiddleware),
                 sp => new LoggingMiddleware(
-                    sp.GetService<ILogger<LoggingMiddleware>>() ?? NullLogger<LoggingMiddleware>.Instance),
+                    sp.GetService<ILogger<LoggingMiddleware>>() ?? NullLogger<LoggingMiddleware>.Instance,
+                    sp.GetService<Func<string?, string>>()),
                 lifetime));
 
             services.TryAdd(ServiceDescriptor.Describe(

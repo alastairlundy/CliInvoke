@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace CliInvoke.Extensions.Middleware.Logging;
 
 /// <summary>
-///     Middleware that logs process invocation entry and exit information.
+///     Middleware that logs process invocation entry, exit, and failure information.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -24,9 +24,16 @@ namespace CliInvoke.Extensions.Middleware.Logging;
 ///         <see cref="NullLogger{T}.Instance"/> is used as a no-op fallback.
 ///     </para>
 ///     <para>
+///         When the downstream pipeline throws, an error line containing the target file path
+///         and the exception is logged before the exception is rethrown. The exit line is logged
+///         only when the downstream pipeline completes with a result.
+///     </para>
+///     <para>
 ///     Sensitive argument values following the flags <c>--password</c>,
 ///         <c>--token</c>, and <c>--api-key</c> are automatically
-///         redacted to <c>***</c> in log output.
+///         redacted to <c>***</c> in log output. Whitespace, <c>=</c>, and
+///         <c>:</c> separators are recognised. Values of one character or more
+///         are redacted, including values that begin with <c>-</c>.
 ///     </para>
 /// </remarks>
 internal sealed partial class LoggingMiddleware : IProcessMiddleware
@@ -34,10 +41,20 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
     private readonly ILogger<LoggingMiddleware> _logger;
     private readonly Func<string?, string>? _redactor;
 
+    // Captured output uses the child program's line separator, which need not match the host's.
+    // Splitting on both CR and LF handles '\n'-only, '\r\n', and mixed output on any platform.
+    private static readonly char[] LineSeparators = ['\r', '\n'];
+
     // The groups must stay named: under RegexOptions.ExplicitCapture, unnamed groups do not
-    // capture, so the "$1$2" references in Sanitise would emit literal text and silently break
+    // capture, so the "$1$2" references in Sanitize would emit literal text and silently break
     // redaction (see MA0023; regression history: 8c280d9e / 328291c5 / 0e79933a).
-    [GeneratedRegex(@"(?<flag>--password|--token|--api-key)(?<sep>\s*=\s*|\s+)(?:""[^""]*""|'[^']*'|[^\s-][^\s]*)",
+    // Add new known flags to the (?<flag>...) alternation below. Separators may be whitespace,
+    // '=', or ':' (each optionally surrounded by whitespace). The value is a quoted string or
+    // one or more non-whitespace characters, so single-character values and values beginning
+    // with '-' are redacted too. The heuristic covers values after a known flag only.
+    // Supply a redactor for centrally managed secret taxonomies.
+    [GeneratedRegex(
+        @"(?<flag>--password|--token|--api-key)(?<sep>\s*=\s*|\s*:\s*|\s+)(?:""[^""]*""|'[^']*'|\S+)",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 3000)]
     private static partial Regex SensitiveArgPattern { get; }
 
@@ -64,7 +81,7 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
     }
 
     /// <summary>
-    ///     Executes the middleware pipeline, logging process entry and exit details.
+    ///     Executes the middleware pipeline, logging process entry, exit, and failure details.
     /// </summary>
     /// <param name="context">The current invocation context.</param>
     /// <param name="next">The delegate to invoke the next middleware or the terminal pipeline.</param>
@@ -74,11 +91,12 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
-        // Prefer the single-string Arguments; when the caller (or a shell middleware)
-        // populated ArgumentList instead, log the joined list so the entry line is truthful.
-        string argumentsForLogging = !string.IsNullOrWhiteSpace(context.Configuration.Arguments)
-            ? context.Configuration.Arguments
-            : string.Join(" ", context.Configuration.ArgumentList);
+        // Execution passes a non-empty ArgumentList to the child and clears Arguments in that
+        // case (see BaseProcessControlAdapter). Mirror that precedence so the log describes the
+        // arguments passed to the process, and redaction uses the same string.
+        string argumentsForLogging = context.Configuration.ArgumentList.Count > 0
+            ? string.Join(" ", context.Configuration.ArgumentList)
+            : context.Configuration.Arguments;
 
         string sanitizedArgs = Sanitize(argumentsForLogging);
 
@@ -86,7 +104,18 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
             context.Configuration.TargetFilePath,
             sanitizedArgs);
 
-        await next(context).ConfigureAwait(false);
+        try
+        {
+            await next(context).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception,
+                "Process {TargetFilePath} failed with an exception",
+                context.Configuration.TargetFilePath);
+
+            throw;
+        }
 
         if (context.Result is null)
             return;
@@ -103,7 +132,7 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
             if (!string.IsNullOrEmpty(bufferedResult.StandardOutput))
             {
                 foreach (string line in bufferedResult.StandardOutput.Split(
-                             Environment.NewLine,
+                             LineSeparators,
                              StringSplitOptions.RemoveEmptyEntries))
                 {
                     _logger.LogDebug("STDOUT: {Line}", Sanitize(line));
@@ -113,7 +142,7 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
             if (!string.IsNullOrEmpty(bufferedResult.StandardError))
             {
                 foreach (string line in bufferedResult.StandardError.Split(
-                             Environment.NewLine,
+                             LineSeparators,
                              StringSplitOptions.RemoveEmptyEntries))
                 {
                     _logger.LogDebug("STDERR: {Line}", Sanitize(line));
@@ -128,12 +157,13 @@ internal sealed partial class LoggingMiddleware : IProcessMiddleware
     /// <remarks>
     ///     When a custom <see cref="_redactor"/> was supplied it is applied to the whole value.
     ///     Otherwise, a built-in heuristic redacts the value following the <c>--password</c>,
-    ///     <c>--token</c>, and <c>--api-key</c> flags (both <c>--flag value</c> and
-    ///     <c>--flag=value</c> forms, including single-/double-quoted values).
+    ///     <c>--token</c>, and <c>--api-key</c> flags. It matches whitespace, <c>=</c>, and
+    ///     <c>:</c> separators, quoted values, and unquoted values of one character or more,
+    ///     including values beginning with <c>-</c>.
     ///     <para>
-    ///         Values carrying no recognisable signal cannot be auto-redacted; callers handling
-    ///         such secrets should supply a redactor (e.g. Microsoft's
-    ///         <c>Microsoft.Extensions.Compliance.Redaction</c>).
+    ///         Values with no recognised flag cannot be auto-redacted. Callers handling such
+    ///         secrets should supply a redactor, for example Microsoft's
+    ///         <c>Microsoft.Extensions.Compliance.Redaction</c>.
     ///     </para>
     /// </remarks>
     /// <param name="value">The raw string (argument string or captured output line).</param>

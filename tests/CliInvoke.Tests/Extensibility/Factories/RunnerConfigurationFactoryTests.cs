@@ -181,6 +181,51 @@ public class RunnerConfigurationFactoryTests
     }
 
     [Test]
+    [Arguments("C:/tools/pwsh-wrapper/sudo.exe")]
+    [Arguments("C:/tools/pwsh-wrapper.exe")]
+    public async Task CreateRunnerConfiguration_PowerShellNameOutsideFileName_IsNotPowerShellRunner(
+        string runnerTarget)
+    {
+        IRunnerConfigurationFactory factory = new RunnerConfigurationFactory();
+
+        ProcessConfiguration runner = BuildConfig(runnerTarget, "-u root");
+        ProcessConfiguration target = BuildConfig("app.exe", "--flag value");
+
+        ProcessConfiguration result = factory.CreateRunnerConfiguration(target, runner);
+
+        // Only the file name identifies a PowerShell runner. A directory named pwsh-wrapper,
+        // or a file name that merely begins with pwsh, keeps tokenized delivery.
+        await Assert.That(result.TargetFilePath).IsEqualTo(runnerTarget);
+        await Assert.That(result.Arguments).IsEqualTo(string.Empty);
+        await Assert.That(result.ArgumentList).Contains("-u");
+        await Assert.That(result.ArgumentList).Contains("app.exe");
+        await Assert.That(result.ArgumentList).Contains("--flag");
+        await Assert.That(result.ArgumentList).Contains("value");
+    }
+
+    [Test]
+    [Arguments("pwsh.exe")]
+    [Arguments("PowerShell.EXE")]
+    [Arguments("pwsh")]
+    [Arguments("powershell")]
+    public async Task CreateRunnerConfiguration_ExactPowerShellFileName_IsPowerShellRunner(
+        string runnerTarget)
+    {
+        IRunnerConfigurationFactory factory = new RunnerConfigurationFactory();
+
+        ProcessConfiguration runner =
+            BuildConfig(runnerTarget, "-NoProfile -NonInteractive -Command");
+        ProcessConfiguration target = BuildConfig("app.exe", "arg1");
+
+        ProcessConfiguration result = factory.CreateRunnerConfiguration(target, runner);
+
+        // The extension is ignored and the remaining file name is matched ignoring case.
+        await Assert.That(result.Arguments).IsEqualTo(string.Empty);
+        await Assert.That(result.ArgumentList).Contains("-NoProfile");
+        await Assert.That(result.ArgumentList[^1]).Contains("app.exe");
+    }
+
+    [Test]
     public async Task CreateRunnerConfiguration_CmdRunner_DeliversViaEscapedArgumentsString()
     {
         // cmd /c cannot use .NET ArgumentList delivery because the ArgumentList quoting

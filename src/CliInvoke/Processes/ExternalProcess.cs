@@ -56,8 +56,34 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
 
         // Re-raise with 'this' as sender: these are this class's own instance events, and
         // subscribers should not be handed the internal ProcessWrapper as the sender.
-        _startedHandler = (_, args) => Started?.Invoke(this, args);
-        _exitedHandler = (_, args) => Exited?.Invoke(this, args);
+        // A Started subscriber fault terminates the already-running child before the exception
+        // propagates, so a failed Start cannot orphan a process the caller has no handle to.
+        // Exited subscriber faults are absorbed. The BCL raises Process.Exited on a thread-pool
+        // callback with no caller to observe an exception, and an escaping fault can terminate
+        // the host.
+        _startedHandler = (_, args) =>
+        {
+            try
+            {
+                Started?.Invoke(this, args);
+            }
+            catch (Exception)
+            {
+                TerminateAbandonedChild();
+                throw;
+            }
+        };
+        _exitedHandler = (_, args) =>
+        {
+            try
+            {
+                Exited?.Invoke(this, args);
+            }
+            catch (Exception)
+            {
+                // Absorbed. See the comment above.
+            }
+        };
         _processWrapper.Started += _startedHandler;
         _processWrapper.Exited += _exitedHandler;
     }
@@ -103,11 +129,21 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <summary>
     ///     Occurs when the process starts.
     /// </summary>
+    /// <remarks>
+    ///     An exception thrown by a subscriber terminates the already-started child before it
+    ///     propagates out of <see cref="Start"/> or <see cref="StartAsync(CancellationToken)"/>,
+    ///     so a failed subscription cannot orphan the process.
+    /// </remarks>
     public event EventHandler? Started;
 
     /// <summary>
     ///     Occurs when the process exits.
     /// </summary>
+    /// <remarks>
+    ///     Exceptions thrown by subscribers are absorbed. This event is raised from a
+    ///     thread-pool callback with no caller to observe the fault, and an escaping exception
+    ///     can terminate the host.
+    /// </remarks>
     public event EventHandler? Exited;
 
     /// <summary>
@@ -120,6 +156,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <see cref="ProcessResult.ExecutedFilePath"/>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">Thrown when the process has already been started.</exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]
@@ -128,6 +167,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             if (_processWrapper.HasStarted)
                 throw new InvalidOperationException("The process has already been started.");
 
@@ -167,6 +209,10 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// returned later via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> as
     /// <see cref="ProcessResult.ExecutedFilePath"/>.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the process has already been started.</exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]
@@ -175,6 +221,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             if (_processWrapper.HasStarted)
                 throw new InvalidOperationException("The process has already been started.");
 
@@ -237,6 +286,10 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// returned later via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> as
     /// <see cref="ProcessResult.ExecutedFilePath"/>.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the process has already been started.</exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]
@@ -246,6 +299,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             if (_processWrapper.HasStarted)
                 throw new InvalidOperationException("The process has already been started.");
 
@@ -460,6 +516,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <exception cref="InvalidOperationException">
     /// Thrown when an attempt is made to suspend a process that has already exited.
     /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     /// <remarks>
     /// <para> This method uses platform-specific mechanisms for process suspension and
     /// is supported on Windows, macOS, Linux, and FreeBSD. </para>
@@ -473,6 +532,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     {
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             _processWrapper.SuspendProcess();
         }
     }
@@ -482,6 +544,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Thrown if the process has already exited and cannot be resumed.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
     /// </exception>
     /// <remarks>
     /// <para> This method uses platform-specific mechanisms for process suspension and
@@ -496,6 +561,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     {
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             _processWrapper.ResumeProcess();
         }
     }
@@ -512,11 +580,17 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     ///     <see cref="Process.Kill()"/>.
     ///     </para>
     /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     public async Task Kill()
     {
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             wrapper = _processWrapper;
         }
 

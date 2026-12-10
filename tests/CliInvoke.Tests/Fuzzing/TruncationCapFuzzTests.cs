@@ -87,21 +87,24 @@ public class TruncationCapFuzzTests
     }
 
     [Test]
-    public void UseOutputTruncation_PublishesCapToExitConfiguration_OverwriteSemantics()
+    public void UseOutputTruncation_WritesSmallerOfExistingAndOptionCaps()
     {
-        // FsCheck 3.4 exposes a Func<T, Task<bool>> ForAll overload, so the middleware is awaited
-        // directly inside the property. The terminal next completes synchronously.
-        Prop.ForAll<long>(async maxSize =>
+        // The middleware runs synchronously up to its first pending await and the terminal next
+        // completes synchronously, so GetAwaiter().GetResult() is safe here.
+        Prop.ForAll<long, long>((optionCapLong, existingCapLong) =>
             {
-                if (maxSize < 1 || maxSize > 8_000_000) return true;
+                if (optionCapLong < 1 || optionCapLong > 8_000_000) return true;
+                if (existingCapLong < 1 || existingCapLong > 8_000_000) return true;
+
+                long optionCap = optionCapLong;
+                long existingCap = existingCapLong;
 
                 ProcessMiddlewareBuilder builder = new(_ => throw new InvalidOperationException("Not expected"));
-                builder.UseOutputTruncation(new TruncationOptions { MaxBytes = maxSize });
+                builder.UseOutputTruncation(new TruncationOptions { MaxBytes = optionCap });
                 IProcessMiddleware middleware = builder.Build()[0];
 
-                // Pre-set a different cap to prove the middleware overwrites rather than merges.
                 ProcessExitConfiguration exit = ProcessExitConfiguration.WithMaxBufferedOutputBytes(
-                    ProcessExitConfiguration.CreateGraceful(), 1);
+                    ProcessExitConfiguration.CreateGraceful(), existingCap);
                 InvocationContext context = new InvocationContext(
                     new ProcessConfiguration("dotnet", "--version"),
                     exit,
@@ -115,11 +118,42 @@ public class TruncationCapFuzzTests
                     return Task.CompletedTask;
                 };
 
-                await middleware.InvokeAsync(context, next).ConfigureAwait(true);
+                middleware.InvokeAsync(context, next).GetAwaiter().GetResult();
 
-                return captured is not null && captured.MaxBufferedOutputBytes == maxSize;
+                return captured is not null
+                       && captured.MaxBufferedOutputBytes == Math.Min(existingCap, optionCap);
             })
             .QuickCheckThrowOnFailure();
+    }
+
+    [Test]
+    [Arguments(512L, 4096L, 512L)]
+    [Arguments(8192L, 1024L, 1024L)]
+    public async Task UseOutputTruncation_WritesSmallerCap(long existingCap, long optionCap, long expectedCap)
+    {
+        ProcessMiddlewareBuilder builder = new(_ => throw new InvalidOperationException("Not expected"));
+        builder.UseOutputTruncation(new TruncationOptions { MaxBytes = optionCap });
+        IProcessMiddleware middleware = builder.Build()[0];
+
+        ProcessExitConfiguration exit = ProcessExitConfiguration.WithMaxBufferedOutputBytes(
+            ProcessExitConfiguration.CreateGraceful(), existingCap);
+        InvocationContext context = new InvocationContext(
+            new ProcessConfiguration("dotnet", "--version"),
+            exit,
+            InvocationMode.Buffered,
+            CancellationToken.None);
+
+        ProcessExitConfiguration? captured = null;
+        Func<InvocationContext, Task> next = c =>
+        {
+            captured = c.ExitConfiguration;
+            return Task.CompletedTask;
+        };
+
+        await middleware.InvokeAsync(context, next).ConfigureAwait(true);
+
+        await Assert.That(captured).IsNotNull();
+        await Assert.That(captured!.MaxBufferedOutputBytes).IsEqualTo(expectedCap);
     }
 
     [Test]

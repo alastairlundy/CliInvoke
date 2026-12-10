@@ -38,11 +38,21 @@ public interface IExternalProcess : IDisposable
     /// <summary>
     ///     Represents an event that occurs when the external process starts.
     /// </summary>
+    /// <remarks>
+    ///     An exception thrown by a subscriber terminates the already-started child before it
+    ///     propagates out of <see cref="Start"/> or <see cref="StartAsync(CancellationToken)"/>,
+    ///     so a failed subscription cannot orphan the process.
+    /// </remarks>
     event EventHandler Started;
 
     /// <summary>
     ///     Represents an event that occurs when the external process exits.
     /// </summary>
+    /// <remarks>
+    ///     Exceptions thrown by subscribers are absorbed. The event is raised from a thread-pool
+    ///     callback with no caller to observe the fault, and an escaping exception can terminate
+    ///     the host.
+    /// </remarks>
     event EventHandler Exited;
 
     /// <summary>
@@ -50,6 +60,9 @@ public interface IExternalProcess : IDisposable
     ///     Stdin piping is not performed by this method.
     /// </summary>
     /// <returns>The process ID of the started process.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     int Start();
 
     /// <summary>
@@ -67,6 +80,9 @@ public interface IExternalProcess : IDisposable
     ///     via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> or
     ///     <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>.
     /// </returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     Task StartAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -85,6 +101,9 @@ public interface IExternalProcess : IDisposable
     ///     result separately via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/>
     ///     or <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>.
     /// </returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     Task StartAsync(ProcessConfiguration configuration, CancellationToken cancellationToken);
 
     /// <summary>
@@ -151,5 +170,8 @@ public interface IExternalProcess : IDisposable
     /// <summary>
     ///     Terminates the associated external process.
     /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     Task Kill();
 }

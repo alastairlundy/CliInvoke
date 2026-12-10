@@ -100,6 +100,53 @@ public class PathEnvironmentVariableTests
     }
 
     [Test]
+    public async Task EnumerateDirectories_RootEntries_ArePreserved()
+    {
+        string originalPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        string separator = PathEnvironmentVariable.PathContentsSeparatorChar.ToString();
+
+        try
+        {
+            string[] roots = ["/", @"C:\", @"C:\\"];
+
+            foreach (string root in roots)
+            {
+                Environment.SetEnvironmentVariable(
+                    "PATH", $"before{separator}{root}{separator}after");
+
+                string[] result = PathEnvironmentVariable.EnumerateDirectories()?.ToArray() ?? [];
+
+                await Assert.That(result).Contains(root);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", originalPath);
+        }
+    }
+
+    [Test]
+    public async Task EnumerateDirectories_NonRootEntry_TrimsTrailingSeparator()
+    {
+        string originalPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+
+        try
+        {
+            // A root entry keeps its separator. This entry has a directory component,
+            // so its trailing separator is removed.
+            Environment.SetEnvironmentVariable("PATH", "/usr/local/bin/");
+
+            string[] result = PathEnvironmentVariable.EnumerateDirectories()?.ToArray() ?? [];
+
+            await Assert.That(result).Contains("/usr/local/bin");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", originalPath);
+        }
+    }
+
+    [Test]
     public async Task EnumerateDirectories_PlainPath_IsUnchanged()
     {
         string originalPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
