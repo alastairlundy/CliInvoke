@@ -126,6 +126,15 @@ public sealed class ArgumentsSpec
     /// <summary>
     ///     Appends a collection of string values to the arguments spec.
     /// </summary>
+    /// <remarks>
+    ///     Values that fail the validation logic are skipped and do not cause an error.
+    ///     The method throws <see cref="ArgumentException" /> only when no value in the
+    ///     collection is valid. A <see langword="null" /> entry throws
+    ///     <see cref="ArgumentNullException" />. The joined values are wrapped in a single
+    ///     pair of quotes, so the receiving program or shell re-splits them; use
+    ///     <see cref="ProcessConfiguration.ArgumentList" /> to deliver each entry as an
+    ///     individual argument.
+    /// </remarks>
     /// <param name="values">The collection of string values to append.</param>
     /// <param name="escape">Whether to escape the values before appending.</param>
     /// <returns>The current <see cref="ArgumentsSpec" /> instance.</returns>
@@ -173,6 +182,15 @@ public sealed class ArgumentsSpec
     /// <summary>
     ///     Appends a collection of formattable values to the arguments spec.
     /// </summary>
+    /// <remarks>
+    ///     Values whose formatted result is <see langword="null" />, empty, or fails the
+    ///     validation logic are skipped and do not cause an error. The method throws
+    ///     <see cref="ArgumentException" /> only when no value in the collection is valid.
+    ///     The joined values are wrapped in a single pair of quotes, so the receiving
+    ///     program or shell re-splits them; use
+    ///     <see cref="ProcessConfiguration.ArgumentList" /> to deliver each entry as an
+    ///     individual argument.
+    /// </remarks>
     /// <param name="values">The collection of formattable values to append.</param>
     /// <param name="escape">Whether to escape the values before appending.</param>
     /// <returns>The current <see cref="ArgumentsSpec" /> instance.</returns>

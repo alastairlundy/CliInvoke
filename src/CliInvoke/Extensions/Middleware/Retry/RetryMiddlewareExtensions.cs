@@ -13,9 +13,10 @@ namespace CliInvoke.Extensions.Middleware.Retry;
 ///     Provides extension methods for configuring retry middleware on the process pipeline.
 /// </summary>
 /// <remarks>
-///     Standard input is replayed from the beginning on each retry attempt; the configured standard
-///     input stream must be seekable (or <c>null</c>), otherwise a retry attempt throws
-///     <see cref="InvalidOperationException"/>.
+///     Standard input is replayed on each retry attempt: retries rewind the input stream to its
+///     beginning, and the caller's original stream position is restored when the retry loop ends.
+///     The configured standard input stream must be seekable (or <c>null</c>), otherwise a retry
+///     attempt throws <see cref="InvalidOperationException"/>.
 /// </remarks>
 public static class RetryMiddlewareExtensions
 {

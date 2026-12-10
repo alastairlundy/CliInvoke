@@ -7,6 +7,8 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
    */
 
+using System.Runtime.InteropServices;
+
 using CliInvoke.Core.Processes;
 using CliInvoke.Processes.Internal;
 
@@ -23,6 +25,12 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     private EventHandler? _startedHandler;
     private EventHandler? _exitedHandler;
     private bool _disposed;
+
+    // True once the current child's stdin has been piped. StartAsync claims it after its
+    // copy closes the child's writer so a later CaptureBufferedResultAsync cannot pipe to
+    // the same closed writer again. Reset whenever a new wrapper is created. Guarded by
+    // _lifecycleLock.
+    private bool _stdinPiped;
 
     private readonly IFilePathResolver _filePathResolver;
     private readonly FileInfo _resolvedFilePath;
@@ -56,8 +64,34 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
 
         // Re-raise with 'this' as sender: these are this class's own instance events, and
         // subscribers should not be handed the internal ProcessWrapper as the sender.
-        _startedHandler = (_, args) => Started?.Invoke(this, args);
-        _exitedHandler = (_, args) => Exited?.Invoke(this, args);
+        // A Started subscriber fault terminates the already-running child before the exception
+        // propagates, so a failed Start cannot orphan a process the caller has no handle to.
+        // Exited subscriber faults are absorbed. The BCL raises Process.Exited on a thread-pool
+        // callback with no caller to observe an exception, and an escaping fault can terminate
+        // the host.
+        _startedHandler = (_, args) =>
+        {
+            try
+            {
+                Started?.Invoke(this, args);
+            }
+            catch (Exception)
+            {
+                TerminateAbandonedChild();
+                throw;
+            }
+        };
+        _exitedHandler = (_, args) =>
+        {
+            try
+            {
+                Exited?.Invoke(this, args);
+            }
+            catch (Exception)
+            {
+                // Absorbed. See the comment above.
+            }
+        };
         _processWrapper.Started += _startedHandler;
         _processWrapper.Exited += _exitedHandler;
     }
@@ -103,11 +137,21 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <summary>
     ///     Occurs when the process starts.
     /// </summary>
+    /// <remarks>
+    ///     An exception thrown by a subscriber terminates the already-started child before it
+    ///     propagates out of <see cref="Start"/> or <see cref="StartAsync(CancellationToken)"/>,
+    ///     so a failed subscription cannot orphan the process.
+    /// </remarks>
     public event EventHandler? Started;
 
     /// <summary>
     ///     Occurs when the process exits.
     /// </summary>
+    /// <remarks>
+    ///     Exceptions thrown by subscribers are absorbed. This event is raised from a
+    ///     thread-pool callback with no caller to observe the fault, and an escaping exception
+    ///     can terminate the host.
+    /// </remarks>
     public event EventHandler? Exited;
 
     /// <summary>
@@ -120,6 +164,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <see cref="ProcessResult.ExecutedFilePath"/>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">Thrown when the process has already been started.</exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]
@@ -128,6 +175,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             if (_processWrapper.HasStarted)
                 throw new InvalidOperationException("The process has already been started.");
 
@@ -135,6 +185,7 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
             _processWrapper.Exited -= _exitedHandler;
             _processWrapper.Dispose();
             _processWrapper = new ProcessWrapper(Configuration, _resolvedFilePath);
+            _stdinPiped = false;
 
             _processWrapper.Started += _startedHandler;
             _processWrapper.Exited += _exitedHandler;
@@ -165,8 +216,15 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <remarks>
     /// Configuration is not mutated; the resolved file path surfaces on the result
     /// returned later via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> as
-    /// <see cref="ProcessResult.ExecutedFilePath"/>.
+    /// <see cref="ProcessResult.ExecutedFilePath"/>. The stdin copy happens once per
+    /// process: a later <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>
+    /// does not pipe it again. Calling <see cref="Start"/> instead leaves the copy to
+    /// that capture method.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the process has already been started.</exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]
@@ -175,6 +233,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             if (_processWrapper.HasStarted)
                 throw new InvalidOperationException("The process has already been started.");
 
@@ -182,6 +243,7 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
             _processWrapper.Exited -= _exitedHandler;
             _processWrapper.Dispose();
             _processWrapper = new ProcessWrapper(Configuration, _resolvedFilePath);
+            _stdinPiped = false;
 
             _processWrapper.Started += _startedHandler;
             _processWrapper.Exited += _exitedHandler;
@@ -191,12 +253,19 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
             wrapper = _processWrapper;
         }
 
-        if (Configuration.StandardInput is not null
-            && wrapper.StartInfo.RedirectStandardInput)
+        StreamWriter? stdin = Configuration.StandardInput;
+        if (stdin is not null && wrapper.StartInfo.RedirectStandardInput)
         {
+            // Claim the pipe before copying. The copy closes the child's writer on every
+            // exit path, so a later capture must never pipe to it a second time.
+            lock (_lifecycleLock)
+            {
+                _stdinPiped = true;
+            }
+
             try
             {
-                await wrapper.PipeStandardInputAsync(Configuration.StandardInput.BaseStream,
+                await wrapper.PipeStandardInputAsync(stdin.BaseStream,
                     cancellationToken).ConfigureAwait(false);
             }
             catch (Exception) when (wrapper.Canceled)
@@ -235,8 +304,15 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <remarks>
     /// Configuration is not mutated; the resolved file path surfaces on the result
     /// returned later via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> as
-    /// <see cref="ProcessResult.ExecutedFilePath"/>.
+    /// <see cref="ProcessResult.ExecutedFilePath"/>. The stdin copy happens once per
+    /// process: a later <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>
+    /// does not pipe it again. Calling <see cref="Start"/> instead leaves the copy to
+    /// that capture method.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the process has already been started.</exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]
@@ -246,6 +322,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             if (_processWrapper.HasStarted)
                 throw new InvalidOperationException("The process has already been started.");
 
@@ -255,6 +334,7 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
             _processWrapper.Exited -= _exitedHandler;
             _processWrapper.Dispose();
             _processWrapper = new ProcessWrapper(configuration, filePath);
+            _stdinPiped = false;
 
             _processWrapper.Started += _startedHandler;
             _processWrapper.Exited += _exitedHandler;
@@ -272,12 +352,19 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
             wrapper = _processWrapper;
         }
 
-        if (configuration.StandardInput is not null
-            && wrapper.StartInfo.RedirectStandardInput)
+        StreamWriter? stdin = configuration.StandardInput;
+        if (stdin is not null && wrapper.StartInfo.RedirectStandardInput)
         {
+            // Claim the pipe before copying for the same reason as the other StartAsync
+            // overload: the child's writer is closed even when the copy faults.
+            lock (_lifecycleLock)
+            {
+                _stdinPiped = true;
+            }
+
             try
             {
-                await wrapper.PipeStandardInputAsync(configuration.StandardInput.BaseStream,
+                await wrapper.PipeStandardInputAsync(stdin.BaseStream,
                     cancellationToken).ConfigureAwait(false);
             }
             catch (Exception) when (wrapper.Canceled)
@@ -336,12 +423,12 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
 
         ProcessResult result = new(
             wrapper.StartInfo.FileName,
-            wrapper.ExitCode,
-            wrapper.Id,
+            ReadExitCode(wrapper),
+            ReadProcessId(wrapper),
             wrapper.StartTime,
             wrapper.ExitTime,
             canceled: wrapper.Canceled,
-            signal: wrapper.Signal
+            signal: ReadSignal(wrapper)
         );
 
         return result;
@@ -349,9 +436,16 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
 
     /// <summary>
     ///     Asynchronously feeds <see cref="Configuration"/>'s redirected standard input to
-    ///     the child concurrently with capturing its output, then waits for the external
-    ///     process to exit or a specified timeout period to elapse.
+    ///     the child unless a start method already piped it, captures output, and waits for
+    ///     the external process to exit or a specified timeout period to elapse.
     /// </summary>
+    /// <remarks>
+    ///     Standard input is piped at most once per process. When
+    ///     <see cref="StartAsync(CancellationToken)"/> or
+    ///     <see cref="StartAsync(ProcessConfiguration, CancellationToken)"/> already piped it,
+    ///     this method skips the copy and leaves the child's end-of-file from that start
+    ///     intact. <see cref="Start"/> does not pipe, so this method pipes after it.
+    /// </remarks>
     /// <param name="cancellationToken">
     ///     A cancellation token that can be used by other objects or threads
     ///     to receive notice of cancellation.
@@ -370,8 +464,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     ///     <see cref="ProcessExitConfiguration.CancellationThrowsException"/> is
     ///     <see langword="false"/> (the default), the method returns a normal
     ///     <see cref="BufferedProcessResult"/> with <c>Canceled</c> set to
-    ///     <see langword="true"/> and empty captured standard output and standard error
-    ///     instead of throwing; an <see cref="OperationCanceledException"/> is thrown only
+    ///     <see langword="true"/> and the output that completed before cancellation,
+    ///     instead of throwing. When the output drain itself was cancelled, the captured
+    ///     output is empty. An <see cref="OperationCanceledException"/> is thrown only
     ///     when <see cref="ProcessExitConfiguration.CancellationThrowsException"/> is
     ///     <see langword="true"/> or when a genuine stream failure occurs.
     /// </returns>
@@ -382,19 +477,38 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
         long? maxStandardOutputBytes = null, long? maxStandardErrorBytes = null)
     {
         ProcessWrapper wrapper;
+        bool stdinAlreadyPiped;
         lock (_lifecycleLock)
         {
             wrapper = _processWrapper;
+            stdinAlreadyPiped = _stdinPiped;
         }
 
-        Task<(string StandardOutput, string StandardError, bool WasTruncated)> outputStrings = Configuration.OutputRedirection ?
-            wrapper.ReadAllTextAsync(cancellationToken, maxStandardOutputBytes, maxStandardErrorBytes)
+        Task<(string StandardOutput, string StandardError, bool WasTruncated)> outputStrings =
+            Configuration.OutputRedirection && wrapper.HasStarted
+            ? wrapper.ReadAllTextAsync(cancellationToken, maxStandardOutputBytes, maxStandardErrorBytes)
             : Task.FromResult((string.Empty, string.Empty, false));
 
         // Feed stdin alongside the drain-and-wait so the copy runs at the child's
-        // pace instead of blocking ahead of it.
-        Task standardInputCopy = Configuration.StandardInput is not null && wrapper.StartInfo.RedirectStandardInput
-            ? wrapper.PipeStandardInputAsync(Configuration.StandardInput.BaseStream, cancellationToken) : Task.CompletedTask;
+        // pace instead of blocking ahead of it. A start that already piped stdin closed
+        // the child's writer, so piping again here would only fault and kill the child.
+        // A wrapper that never started has no pipe to feed, so it is skipped too.
+        Task standardInputCopy;
+        StreamWriter? stdin = Configuration.StandardInput;
+        if (!stdinAlreadyPiped && wrapper.HasStarted
+            && stdin is not null && wrapper.StartInfo.RedirectStandardInput)
+        {
+            lock (_lifecycleLock)
+            {
+                _stdinPiped = true;
+            }
+
+            standardInputCopy = wrapper.PipeStandardInputAsync(stdin.BaseStream, cancellationToken);
+        }
+        else
+        {
+            standardInputCopy = Task.CompletedTask;
+        }
 
         Task waitTask = wrapper.WaitForExitOrTimeoutAsync(ExitConfiguration, cancellationToken);
 
@@ -417,25 +531,28 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
             {
                 // A stream-read OperationCanceledException raised by this instance's own cancellation machinery (the drains observe the caller's token)
                 // is absorbed so the documented CancellationThrowsException=false contract holds: the caller receives a normal BufferedProcessResult
-                // with Cancelled set and empty captured output instead of an escaping exception. When CancellationThrowsException is true nothing from
-                // the cancellation machinery is absorbed — the OCE propagates whether it surfaces from the wait or from the drain. (The two faults race,
-                // so the knob is checked here rather than relying on which task faults first.) Genuine (non-OCE) read failures and wait faults
-                // always propagate.
+                // with Canceled set and whatever output completed before cancellation. A drain that faulted with an OCE has no output, so that case
+                // is empty. When CancellationThrowsException is true nothing from the cancellation machinery is absorbed. The OCE propagates whether
+                // it surfaces from the wait or from the drain. The two faults race, so the knob is checked here rather than relying on which faults first.
+                // Genuine (non-OCE) read failures and wait faults always propagate.
             }
 
-            // An absorbed output-drain cancellation leaves outputStrings without a
-            // result, so read it only on successful completion; cancelled reads
-            // yield no partial strings.
+            // A cancelled run returns the output that completed before cancellation. A drain
+            // that ran to completion always contributes its text, even when it finished as
+            // cancellation was requested. An OCE-faulted drain has no result, so that case
+            // contributes empty strings.
+            bool drainCompleted = outputStrings.Status == TaskStatus.RanToCompletion;
             (string StandardOutput, string StandardError, bool WasTruncated) capturedOutput =
-                outputStrings.Status == TaskStatus.RanToCompletion
-                    ? await outputStrings.ConfigureAwait(false) : (string.Empty, string.Empty, false);
+                drainCompleted
+                    ? await outputStrings.ConfigureAwait(false)
+                    : (string.Empty, string.Empty, false);
 
             BufferedProcessResult result = new(wrapper.StartInfo.FileName,
-                wrapper.ExitCode,
-                wrapper.Id, capturedOutput.StandardOutput, capturedOutput.StandardError,
+                ReadExitCode(wrapper),
+                ReadProcessId(wrapper), capturedOutput.StandardOutput, capturedOutput.StandardError,
                 wrapper.StartTime, wrapper.ExitTime,
                 canceled: wrapper.Canceled,
-                signal: wrapper.Signal,
+                signal: ReadSignal(wrapper),
                 wasTruncated: capturedOutput.WasTruncated);
 
             return result;
@@ -460,6 +577,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// <exception cref="InvalidOperationException">
     /// Thrown when an attempt is made to suspend a process that has already exited.
     /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
     /// <remarks>
     /// <para> This method uses platform-specific mechanisms for process suspension and
     /// is supported on Windows, macOS, Linux, and FreeBSD. </para>
@@ -473,6 +593,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     {
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             _processWrapper.SuspendProcess();
         }
     }
@@ -482,6 +605,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Thrown if the process has already exited and cannot be resumed.
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
     /// </exception>
     /// <remarks>
     /// <para> This method uses platform-specific mechanisms for process suspension and
@@ -496,46 +622,85 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     {
         lock (_lifecycleLock)
         {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
             _processWrapper.ResumeProcess();
         }
     }
     
     /// <summary>
-    ///     Terminates the associated external process based on the specified exit configuration.
-    ///     <para>
-    ///     The behaviour depends on <see cref="ExitConfiguration"/>.RequestedCancellationExitBehaviour:
-    ///     <see cref="ProcessExitBehaviour.ForcefulExit"/> and
-    ///     <see cref="ProcessExitBehaviour.GracefulExit"/> wait for the process to exit (bounded by
-    ///     the configured timeout policy) and terminate it if it is still running;
-    ///     <see cref="ProcessExitBehaviour.WaitForExit"/> only waits for the process to exit on its
-    ///     own and does not terminate it; any other (out-of-range) value falls back to
-    ///     <see cref="Process.Kill()"/>.
-    ///     </para>
+    ///     Requests forceful termination of the associated external process and returns promptly
+    ///     without waiting for the child to exit. Callers that need to observe termination should
+    ///     wait explicitly via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> or
+    ///     <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>.
     /// </summary>
-    public async Task Kill()
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this instance has been disposed.
+    /// </exception>
+    public Task Kill()
     {
-        ProcessWrapper wrapper;
         lock (_lifecycleLock)
         {
-            wrapper = _processWrapper;
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(ExternalProcess));
+
+            _processWrapper.ForcefulExit();
         }
 
-        switch (ExitConfiguration.RequestedCancellationExitBehaviour)
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Reads the wrapper's exit code, returning the sentinel 0 when the value is
+    ///     unreadable because the wrapper never started.
+    /// </summary>
+    /// <remarks>
+    ///     A pre-canceled invocation that never started a child produces a canceled result
+    ///     with no exit code; the BCL <see cref="Process.ExitCode" /> throws in that state,
+    ///     so the sentinel keeps the result contract intact.
+    /// </remarks>
+    private static int ReadExitCode(ProcessWrapper wrapper)
+    {
+        try
         {
-            case ProcessExitBehaviour.ForcefulExit:
-                await wrapper.WaitForExitOrForcefulTimeoutAsync(ExitConfiguration,
-                    CancellationToken.None).ConfigureAwait(false);
-                break;
-            case ProcessExitBehaviour.GracefulExit:
-                await wrapper.WaitForExitOrGracefulTimeoutAsync(ExitConfiguration,
-                    CancellationToken.None).ConfigureAwait(false);
-                break;
-            case ProcessExitBehaviour.WaitForExit:
-                await wrapper.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-                return;
-            default:
-                wrapper.Kill();
-                break;
+            return wrapper.ExitCode;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    ///     Reads the wrapper's process id, returning the sentinel 0 when the value is
+    ///     unreadable because the wrapper never started.
+    /// </summary>
+    private static int ReadProcessId(ProcessWrapper wrapper)
+    {
+        try
+        {
+            return wrapper.Id;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    ///     Reads the wrapper's terminating signal, returning <see langword="null" /> when
+    ///     the value is unreadable because the wrapper never started.
+    /// </summary>
+    private static PosixSignal? ReadSignal(ProcessWrapper wrapper)
+    {
+        try
+        {
+            return wrapper.Signal;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
@@ -546,10 +711,9 @@ public sealed class ExternalProcess : ISuspendableExternalProcess, IExternalProc
     ///     orphan a process the caller holds no handle to.
     /// </summary>
     /// <remarks>
-    ///     This is a plain forceful exit: it deliberately bypasses <see cref="Kill"/>'s
-    ///     <see cref="ProcessExitConfiguration.RequestedCancellationExitBehaviour"/>
-    ///     handling, which may wait out the timeout policy before terminating. The
-    ///     invocation has already failed and its exception must surface promptly.
+    ///     Uses a forceful exit and never throws when the child is already gone or cannot be
+    ///     killed. The invocation has already failed and its exception must surface regardless
+    ///     of the child's state.
     /// </remarks>
     private void TerminateAbandonedChild()
     {

@@ -17,8 +17,9 @@ namespace CliInvoke.Tests.Extensions.Middleware.Retry;
 /// <summary>
 ///     Tests for the standard-input replay contract of <see cref="RetryMiddleware"/>: a seekable
 ///     source is rewound to the beginning before every retry attempt so attempts 2 and later
-///     replay the payload instead of an empty stream, a non-seekable source fails loudly at the
-///     moment a retry would occur, and the no-retry paths never throw.
+///     replay the payload instead of an empty stream, the caller's original position is restored
+///     when the loop ends, a non-seekable source fails loudly at the moment a retry would occur,
+///     and the no-retry paths never throw.
 /// </summary>
 public class RetryStdinReplayTests
 {
@@ -98,6 +99,68 @@ public class RetryStdinReplayTests
         {
             File.Delete(path);
         }
+    }
+
+    [Test]
+    public async Task InvokeAsync_SeekableStdin_RestoresCallerPositionAfterLoop()
+    {
+        byte[] payload = Encoding.UTF8.GetBytes("0123456789stdin payload");
+        using MemoryStream stdin = new MemoryStream(payload);
+        stdin.Position = 3;
+        RetryMiddleware middleware = new RetryMiddleware(new AlwaysRetry(), CreateOptions(2));
+        InvocationContext context = CreateContext(CreateConfiguration(stdin));
+
+        List<long> positionsAtAttemptStart = [];
+        int attempts = 0;
+        Func<InvocationContext, Task> next = c =>
+        {
+            attempts++;
+            positionsAtAttemptStart.Add(c.Configuration.StandardInput!.BaseStream.Position);
+            ConsumeStandardInput(c);
+            c.Result = MakeResult();
+            return Task.CompletedTask;
+        };
+
+        await middleware.InvokeAsync(context, next).ConfigureAwait(true);
+
+        // The first attempt respects the caller's position, retries start at the payload start,
+        // and the caller gets its position back once the loop finishes.
+        await Assert.That(attempts).IsEqualTo(2);
+        await Assert.That(positionsAtAttemptStart[0]).IsEqualTo(3L);
+        await Assert.That(positionsAtAttemptStart[1]).IsEqualTo(0L);
+        await Assert.That(stdin.Position).IsEqualTo(3L);
+    }
+
+    [Test]
+    public async Task InvokeAsync_SeekableStdin_RestoresCallerPositionWhenDownstreamThrows()
+    {
+        byte[] payload = Encoding.UTF8.GetBytes("stdin payload");
+        using MemoryStream stdin = new MemoryStream(payload);
+        stdin.Position = 2;
+        RetryMiddleware middleware = new RetryMiddleware(new AlwaysRetry(), CreateOptions(2));
+        InvocationContext context = CreateContext(CreateConfiguration(stdin));
+
+        int attempts = 0;
+        Func<InvocationContext, Task> next = c =>
+        {
+            attempts++;
+            ConsumeStandardInput(c);
+            throw new ApplicationException("downstream failed");
+        };
+
+        ApplicationException? thrown = null;
+        try
+        {
+            await middleware.InvokeAsync(context, next).ConfigureAwait(true);
+        }
+        catch (ApplicationException exception)
+        {
+            thrown = exception;
+        }
+
+        await Assert.That(thrown).IsNotNull();
+        await Assert.That(attempts).IsEqualTo(1);
+        await Assert.That(stdin.Position).IsEqualTo(2L);
     }
 
     [Test]

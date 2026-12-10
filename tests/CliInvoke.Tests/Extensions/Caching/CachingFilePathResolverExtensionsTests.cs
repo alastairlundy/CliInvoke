@@ -62,6 +62,30 @@ public class CachingFilePathResolverExtensionsTests
     }
 
     [Test]
+    public async Task CachingFilePathResolverOptions_Default_ReturnsIndependentInstances()
+    {
+        CachingFilePathResolverOptions first = CachingFilePathResolverOptions.Default;
+        CachingFilePathResolverOptions second = CachingFilePathResolverOptions.Default;
+
+        await Assert.That(ReferenceEquals(first, second)).IsFalse();
+        await Assert.That(first.SizeLimit).IsEqualTo(512);
+        await Assert.That(first.AbsoluteExpirationRelativeToNow).IsEqualTo(TimeSpan.FromMinutes(5));
+    }
+
+    [Test]
+    public async Task CachingFilePathResolverOptions_MutatingOneInstance_DoesNotChangeDefaults()
+    {
+        CachingFilePathResolverOptions options = CachingFilePathResolverOptions.Default;
+        options.SizeLimit = 64;
+        options.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+
+        CachingFilePathResolverOptions fresh = CachingFilePathResolverOptions.Default;
+
+        await Assert.That(fresh.SizeLimit).IsEqualTo(512);
+        await Assert.That(fresh.AbsoluteExpirationRelativeToNow).IsEqualTo(TimeSpan.FromMinutes(5));
+    }
+
+    [Test]
     public async Task UseCachingFilePathResolver_DecoratesExistingResolver_AndCaches()
     {
         IServiceCollection services = new ServiceCollection();

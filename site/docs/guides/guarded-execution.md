@@ -104,8 +104,9 @@ Always pass a token, and pick the contract deliberately:
 using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(
     hostApplicationLifetime.ApplicationStopping);
 
-// Default contract: cancellation returns a normal result with Canceled = true
-// and empty captured output.
+// Default contract: cancellation returns a normal result with Canceled = true.
+// Captured output is whatever completed before cancellation; a cancelled
+// output drain leaves it empty.
 BufferedProcessResult result = await CliRun.RunBufferedAsync(
     "dotnet",
     arguments: "test",

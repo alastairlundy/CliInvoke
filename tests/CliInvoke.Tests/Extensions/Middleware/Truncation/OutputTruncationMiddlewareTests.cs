@@ -48,6 +48,17 @@ public class OutputTruncationMiddlewareTests
     }
 
     [Test]
+    public async Task TruncationOptions_Default_ReturnsIndependentInstances()
+    {
+        TruncationOptions first = TruncationOptions.Default;
+        TruncationOptions second = TruncationOptions.Default;
+
+        await Assert.That(ReferenceEquals(first, second)).IsFalse();
+        await Assert.That(first.MaxBytes).IsEqualTo(1_048_576);
+        await Assert.That(second.MaxBytes).IsEqualTo(1_048_576);
+    }
+
+    [Test]
     public async Task InvokeAsync_WritesConfiguredCap_ToExitConfiguration()
     {
         MiddlewareItems items = new MiddlewareItems();

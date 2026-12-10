@@ -26,6 +26,13 @@ namespace CliInvoke.Core;
 ///         Under all configurations, if the process does not exit after the interrupt
 ///         attempt within a short grace period, it is force-terminated.
 ///     </para>
+///     <para>
+///         <see cref="TimeoutThreshold"/> must be non-negative and no greater than
+///         <see cref="System.Int32.MaxValue"/> milliseconds (approximately 24.8 days). The
+///         graceful-cancellation code casts the threshold's <c>TotalSeconds</c> value to
+///         <see cref="System.Int32"/>. Rejecting larger values at construction keeps that cast
+///         from overflowing mid-wait.
+///     </para>
 /// </remarks>
 public class ProcessTimeoutPolicy : IEquatable<ProcessTimeoutPolicy>
 {
@@ -45,16 +52,28 @@ public class ProcessTimeoutPolicy : IEquatable<ProcessTimeoutPolicy>
     /// </summary>
     /// <param name="timeoutThreshold">
     ///     The timespan to wait for the Process timeout before cancelling the
-    ///     Process.
+    ///     Process. Must be non-negative and no greater than <see cref="System.Int32.MaxValue"/>
+    ///     milliseconds; see the type-level remarks.
     /// </param>
     /// <param name="enabled">Whether the timeout policy is enforced.</param>
     /// <param name="exitBehaviour">How the process is terminated once the threshold is exceeded.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeoutThreshold"/> is negative or exceeds
+    ///     <see cref="System.Int32.MaxValue"/> milliseconds.
+    /// </exception>
     public ProcessTimeoutPolicy(TimeSpan timeoutThreshold, bool enabled, 
         ProcessExitBehaviour exitBehaviour = ProcessExitBehaviour.GracefulExit)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(timeoutThreshold.TotalMilliseconds,
             nameof(timeoutThreshold));
         ArgumentOutOfRangeException.ThrowIfLessThan(timeoutThreshold, TimeSpan.Zero);
+
+        // The graceful-wait path casts TotalSeconds to int to compute the post-interrupt grace
+        // period. Reject larger values here. That keeps the cast from overflowing and keeps
+        // Task.Delay from throwing mid-wait.
+        if (timeoutThreshold.TotalMilliseconds > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(timeoutThreshold), timeoutThreshold,
+                $"TimeoutThreshold must not exceed {int.MaxValue} milliseconds.");
 
         TimeoutThreshold = timeoutThreshold;
         Enabled = enabled;
@@ -93,6 +112,10 @@ public class ProcessTimeoutPolicy : IEquatable<ProcessTimeoutPolicy>
     /// <summary>
     ///     The timespan after which a Process should no longer be allowed to continue waiting to exit.
     /// </summary>
+    /// <remarks>
+    ///     The constructors accept values from 0 through <see cref="System.Int32.MaxValue"/> milliseconds.
+    ///     See the type-level remarks for the reason.
+    /// </remarks>
     public TimeSpan TimeoutThreshold { get; }
 
     /// <summary>
@@ -128,7 +151,8 @@ public class ProcessTimeoutPolicy : IEquatable<ProcessTimeoutPolicy>
     /// </summary>
     /// <param name="timeoutThreshold">
     ///     The maximum duration to wait before the process is considered timed
-    ///     out.
+    ///     out. Must be non-negative and no greater than <see cref="System.Int32.MaxValue"/>
+    ///     milliseconds; see the type-level remarks.
     /// </param>
     /// <param name="exitBehaviour">
     ///     The method of cancellation to apply when the timeout threshold is reached.
@@ -138,6 +162,10 @@ public class ProcessTimeoutPolicy : IEquatable<ProcessTimeoutPolicy>
     ///     A new instance of <see cref="ProcessTimeoutPolicy" /> configured with the specified
     ///     parameters.
     /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeoutThreshold"/> is negative or exceeds
+    ///     <see cref="System.Int32.MaxValue"/> milliseconds.
+    /// </exception>
     /// <remarks>
     ///     If <paramref name="exitBehaviour" /> is
     ///     <see cref="ProcessExitBehaviour.GracefulExit" />, the graceful interrupt is

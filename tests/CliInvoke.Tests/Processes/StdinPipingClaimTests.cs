@@ -156,6 +156,64 @@ public class StdinPipingClaimTests
     }
 
     /// <summary>
+    ///     The documented StartAsync then CaptureBufferedResultAsync composition pipes
+    ///     stdin once. The start closes the child's write end, so the capture must not
+    ///     pipe to the closed writer; the echoed payload proves the single copy arrived.
+    /// </summary>
+    [Test]
+    public async Task StartAsync_ThenCaptureBufferedResultAsync_PipesStdinOnce()
+    {
+        (string targetFilePath, string arguments) = GetEchoCommand();
+
+        using MemoryStream source = new(Encoding.ASCII.GetBytes(Payload));
+        using StreamWriter standardInput = new(source);
+        ProcessConfiguration configuration = new(targetFilePath, arguments, outputRedirection: true)
+        {
+            RedirectStandardInput = true,
+            StandardInput = standardInput,
+        };
+
+        using ExternalProcess process = new(new FilePathResolver(), configuration);
+
+        await process.StartAsync(CancellationToken.None).WaitAsync(GuardTimeout).ConfigureAwait(true);
+
+        BufferedProcessResult result = await process.CaptureBufferedResultAsync(CancellationToken.None)
+            .WaitAsync(GuardTimeout).ConfigureAwait(true);
+
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.StandardOutput).IsEqualTo(Payload);
+    }
+
+    /// <summary>
+    ///     The documented Start then CaptureBufferedResultAsync composition leaves the
+    ///     copy to the capture. The echoed payload proves the capture piped stdin to the
+    ///     child even though no StartAsync call was made.
+    /// </summary>
+    [Test]
+    public async Task Start_ThenCaptureBufferedResultAsync_PipesStdinOnce()
+    {
+        (string targetFilePath, string arguments) = GetEchoCommand();
+
+        using MemoryStream source = new(Encoding.ASCII.GetBytes(Payload));
+        using StreamWriter standardInput = new(source);
+        ProcessConfiguration configuration = new(targetFilePath, arguments, outputRedirection: true)
+        {
+            RedirectStandardInput = true,
+            StandardInput = standardInput,
+        };
+
+        using ExternalProcess process = new(new FilePathResolver(), configuration);
+
+        process.Start();
+
+        BufferedProcessResult result = await process.CaptureBufferedResultAsync(CancellationToken.None)
+            .WaitAsync(GuardTimeout).ConfigureAwait(true);
+
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.StandardOutput).IsEqualTo(Payload);
+    }
+
+    /// <summary>
     ///     Returns the per-OS child that reads one line of stdin and exits 0 only when
     ///     it equals <see cref="Payload"/>. Skips the test when the child executable
     ///     is unavailable on PATH.

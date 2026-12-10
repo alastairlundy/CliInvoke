@@ -77,6 +77,22 @@ public class ProcessConfigurationArgumentsListTests
     }
 
     [Test]
+    public async Task ArgumentList_SingleEmptyStringEntryPreserved()
+    {
+        // Arrange & Act — the old single-element special case rejected this value even
+        // though empty-string entries are preserved in longer lists.
+        ProcessConfiguration config = new()
+        {
+            TargetFilePath = "foo.exe",
+            ArgumentList = [""],
+        };
+
+        // Assert
+        await Assert.That(config.ArgumentList).Count().IsEqualTo(1);
+        await Assert.That(config.ArgumentList[0]).IsEmpty();
+    }
+
+    [Test]
     public async Task ArgumentList_EmptyListStaysEmpty()
     {
         // Arrange & Act

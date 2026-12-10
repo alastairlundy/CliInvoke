@@ -14,18 +14,23 @@ namespace CliInvoke.Extensions.Caching;
 
 /// <summary>
 ///     A decorator around <see cref="IFilePathResolver"/> that caches resolved absolute
-///     <see cref="FileInfo"/> paths, keyed on the raw target, delegating to the inner resolver
-///     (PATH-first) on a cache miss.
+///     <see cref="FileInfo"/> paths. The cache key includes the target, the PATH value, the
+///     current working directory, and an explicit base directory when one is supplied. Cache
+///     misses delegate to the inner resolver, which searches PATH first.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         Lives in <c>CliInvoke.Extensions</c>; <c>CliInvoke.Core</c> remains free of caching concerns.
 ///     </para>
 ///     <para>
-///         Cache keys are normalised per OS casing rules: uppercased on Windows, as-is
-///         elsewhere. Two lookups that differ only by case share one cache entry on Windows.
-///         The normalization is defined once in
+///         Path parts of the key use the OS casing rules. They are uppercased on Windows
+///         and unchanged elsewhere, so two lookups that differ only by case share one
+///         cache entry on Windows. The normalization is defined once in
 ///         <see cref="CliInvoke.Core.Internal.TargetFilePathNormalization"/>.
+///     </para>
+///     <para>
+///         Changing PATH or the current working directory produces a new key. Entries
+///         written under the old environment no longer match.
 ///     </para>
 ///     <para>
 ///         A benign concurrent-compute race exists: two threads resolving the same target
@@ -62,15 +67,20 @@ public sealed class CachingFilePathResolver : IFilePathResolver
     /// <inheritdoc />
     /// <exception cref="ArgumentException">Thrown when <paramref name="filePathToResolve"/> is null or whitespace.</exception>
     public FileInfo ResolveFilePath(string filePathToResolve)
+        => ResolveFilePath(filePathToResolve, null);
+
+    /// <inheritdoc />
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePathToResolve"/> is null or whitespace.</exception>
+    public FileInfo ResolveFilePath(string filePathToResolve, string? baseDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePathToResolve);
 
-        string key = TargetFilePathNormalization.NormalizeCase(filePathToResolve);
+        string key = BuildCacheKey(filePathToResolve, baseDirectory);
 
         if (TryGetVerified(key, out FileInfo? cached) && cached is not null)
             return cached;
 
-        FileInfo resolved = _inner.ResolveFilePath(filePathToResolve);
+        FileInfo resolved = _inner.ResolveFilePath(filePathToResolve, baseDirectory);
 
         Cache(key, resolved.FullName);
 
@@ -92,7 +102,7 @@ public sealed class CachingFilePathResolver : IFilePathResolver
 
         try
         {
-            string key = TargetFilePathNormalization.NormalizeCase(filePathToResolve);
+            string key = BuildCacheKey(filePathToResolve, null);
 
             if (TryGetVerified(key, out FileInfo? cached) && cached is not null)
             {
@@ -118,14 +128,34 @@ public sealed class CachingFilePathResolver : IFilePathResolver
     }
 
     /// <summary>
-    ///     Reads a cached absolute path and re-verifies it still exists before trusting it.
+    ///     Builds a cache key from the target, an optional base directory, PATH, and the
+    ///     current working directory.
+    /// </summary>
+    /// <returns>A key that changes when any of those resolution inputs changes.</returns>
+    private static string BuildCacheKey(string filePathToResolve, string? baseDirectory)
+    {
+        string path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        string currentDirectory = Environment.CurrentDirectory;
+
+        string normalizedTarget = TargetFilePathNormalization.NormalizeCase(filePathToResolve);
+        string normalizedBase = baseDirectory is null
+            ? string.Empty
+            : TargetFilePathNormalization.NormalizeCase(baseDirectory);
+        string normalizedPath = TargetFilePathNormalization.NormalizeCase(path);
+        string normalizedCurrentDirectory = TargetFilePathNormalization.NormalizeCase(currentDirectory);
+
+        return $"{normalizedTarget}\u0000{normalizedBase}\u0000{normalizedPath}\u0000{normalizedCurrentDirectory}";
+    }
+
+    /// <summary>
+    ///     Reads a cached absolute path and checks that the file still exists before returning it.
     /// </summary>
     /// <remarks>
-    ///     Caching the resolved <see cref="FileInfo"/> by raw target name created a TOCTOU (Time Of Check Time Of Use) /
-    ///     cache-poisoning window: the PATH or working directory could change, or the file could
-    ///     be replaced (e.g. via a symlink swap), between the cache write and process start. We now
-    ///     cache only the absolute path string and re-check <see cref="File.Exists"/> on every hit,
-    ///     so a stale or swapped entry is discarded and re-resolved.
+    ///     The cache stores the absolute path string. Each hit calls
+    ///     <see cref="File.Exists"/>, so a file that was deleted or replaced with a missing
+    ///     path is re-resolved. The key built by
+    ///     <see cref="BuildCacheKey(string, string?)"/> covers changes to PATH, the current
+    ///     working directory, and an explicit base directory.
     /// </remarks>
     private bool TryGetVerified(string key, out FileInfo? verified)
     {

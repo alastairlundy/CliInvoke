@@ -12,19 +12,18 @@ using CliInvoke.Processes;
 namespace CliInvoke.Tests.Processes;
 
 /// <summary>
-///     Pins the abandoned-invocation cleanup: an exception path that ends an invocation
-///     after the child has started (a token canceled before the wait began is rejected
-///     before any cancellation machinery is armed) must terminate the child rather than
-///     orphan a process the caller holds no handle to. Each test runs a real child that
-///     would otherwise sleep for 30 seconds and fails with a stated reason if it is still
-///     running when the guards expire.
+///     Pins the abandoned-invocation cleanup for a token cancelled before the wait began.
+///     Such a token resolves as a caller cancellation under the exit configuration: with
+///     the result contract the call returns <c>Canceled</c> instead of throwing, and a
+///     started child is still terminated. Each child here would otherwise sleep for 30
+///     seconds, and a guard fails with a stated reason if the child keeps running.
 /// </summary>
 public class AbandonedChildCleanupTests
 {
     /// <summary>
-    ///     Buffered mode: the capture rejects a pre-canceled token before arming the kill
-    ///     machinery, so the started child must be terminated by the library's cleanup
-    ///     before the <see cref="OperationCanceledException"/> escapes.
+    ///     Buffered mode: the capture rejects a pre-cancelled token before arming the kill
+    ///     machinery, so the started child must still be terminated before a canceled result
+    ///     is returned.
     /// </summary>
     [Test]
     public async Task CaptureBufferedResultAsync_PreCancelledToken_TerminatesStartedChild()
@@ -39,20 +38,20 @@ public class AbandonedChildCleanupTests
         using CancellationTokenSource cancellationTokenSource = new();
         await cancellationTokenSource.CancelAsync().ConfigureAwait(true);
 
-        using ExternalProcess process = new(new FilePathResolver(), configuration,
-            ProcessExitConfiguration.CreateGraceful());
+        using ExternalProcess process = new(new FilePathResolver(), configuration, CreateForcefulResultConfig());
 
         process.Start();
 
-        await Assert.That(async () => await process
-                .CaptureBufferedResultAsync(cancellationTokenSource.Token).ConfigureAwait(true))
-            .Throws<OperationCanceledException>();
+        BufferedProcessResult result = await process
+            .CaptureBufferedResultAsync(cancellationTokenSource.Token).ConfigureAwait(true);
+
+        await Assert.That(result.Canceled).IsTrue();
 
         await ProcessTestHelper.WaitForConditionAsync(
                 () => process.HasExited,
                 TimeSpan.FromSeconds(10),
                 failureMessage:
-                "The started child was still running after a pre-canceled buffered invocation threw.")
+                "The started child was still running after a pre-canceled buffered invocation returned.")
             .ConfigureAwait(true);
 
         if (File.Exists(markerPath))
@@ -60,9 +59,9 @@ public class AbandonedChildCleanupTests
     }
 
     /// <summary>
-    ///     Raw mode: the wait rejects a pre-canceled token at the same point the
-    ///     cancellation machinery would have been armed, so the started child must be
-    ///     terminated by the same cleanup before the exception escapes.
+    ///     Raw mode: the wait rejects a pre-cancelled token at the same point the
+    ///     cancellation machinery would have been armed, so the started child must still
+    ///     be terminated before a canceled result is returned.
     /// </summary>
     [Test]
     public async Task WaitForExitOrTimeoutAsync_PreCancelledToken_TerminatesStartedChild()
@@ -77,23 +76,55 @@ public class AbandonedChildCleanupTests
         using CancellationTokenSource cancellationTokenSource = new();
         await cancellationTokenSource.CancelAsync().ConfigureAwait(true);
 
-        using ExternalProcess process = new(new FilePathResolver(), configuration,
-            ProcessExitConfiguration.CreateGraceful());
+        using ExternalProcess process = new(new FilePathResolver(), configuration, CreateForcefulResultConfig());
 
         process.Start();
 
-        await Assert.That(async () => await process
-                .WaitForExitOrTimeoutAsync(cancellationTokenSource.Token).ConfigureAwait(true))
-            .Throws<OperationCanceledException>();
+        ProcessResult result = await process
+            .WaitForExitOrTimeoutAsync(cancellationTokenSource.Token).ConfigureAwait(true);
+
+        await Assert.That(result.Canceled).IsTrue();
 
         await ProcessTestHelper.WaitForConditionAsync(
                 () => process.HasExited,
                 TimeSpan.FromSeconds(10),
                 failureMessage:
-                "The started child was still running after a pre-canceled raw wait threw.")
+                "The started child was still running after a pre-canceled raw wait returned.")
             .ConfigureAwait(true);
 
         if (File.Exists(markerPath))
             File.Delete(markerPath);
     }
+
+    /// <summary>
+    ///     A pre-cancelled token with <c>CancellationThrowsException = false</c> produces a
+    ///     canceled result rather than throwing. The child exits immediately, so no kill
+    ///     timing is involved and the assertion pins only the exit-configuration contract.
+    /// </summary>
+    [Test]
+    public async Task PreCancelledToken_WithResultContract_ReturnsCanceledResult()
+    {
+        (string targetFilePath, string arguments) = ProcessTestHelper.GetQuietChildCommand();
+        ProcessConfiguration configuration = new(targetFilePath, arguments, outputRedirection: true);
+
+        using CancellationTokenSource cancellationTokenSource = new();
+        await cancellationTokenSource.CancelAsync().ConfigureAwait(true);
+
+        using ExternalProcess process = new(new FilePathResolver(), configuration,
+            ProcessExitConfiguration.CreateGraceful());
+
+        BufferedProcessResult result = await process
+            .CaptureBufferedResultAsync(cancellationTokenSource.Token)
+            .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        await Assert.That(result.Canceled).IsTrue();
+    }
+
+    /// <summary>
+    ///     Creates a result-returning configuration that kills a started child at once, so
+    ///     the cleanup guard does not depend on the graceful interrupt's wait period.
+    /// </summary>
+    private static ProcessExitConfiguration CreateForcefulResultConfig()
+        => ProcessExitConfiguration.Create(ProcessTimeoutPolicy.None,
+            ProcessExitBehaviour.ForcefulExit, suppressExceptions: true);
 }

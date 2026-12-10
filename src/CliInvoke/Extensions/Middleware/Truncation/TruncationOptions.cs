@@ -20,18 +20,36 @@ namespace CliInvoke.Extensions.Middleware.Truncation;
 /// </remarks>
 public sealed class TruncationOptions
 {
-    /// <summary>
-    ///     Gets the default options instance with a 1 MB per-stream cap.
-    /// </summary>
-    public static TruncationOptions Default { get; } = new();
+    private long _maxBytes = 1_048_576;
 
     /// <summary>
-    ///     Gets or sets the maximum number of bytes retained per output stream
+    ///     Gets a new options instance with a 1 MB per-stream cap.
+    /// </summary>
+    /// <remarks>
+    ///     Each access returns a fresh instance with the defaults documented here. Those defaults
+    ///     cannot be mutated. Construct an instance with an object initializer to use a different
+    ///     cap.
+    /// </remarks>
+    public static TruncationOptions Default => new();
+
+    /// <summary>
+    ///     Gets the maximum number of bytes retained per output stream
     ///     (standard output and standard error) before capture-time truncation occurs.
     /// </summary>
     /// <remarks>
     ///     A single value bounds both streams. The default of 1 MB bounds memory growth out of the
-    ///     box while remaining overridable.
+    ///     box. Construct an instance with an object initializer to set a different cap.
+    ///     A value of 0 produces empty captured text and sets the truncated flag. Negative values
+    ///     are rejected because they disable the cap in the buffered-capture path.
     /// </remarks>
-    public long MaxBytes { get; set; } = 1_048_576;
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the assigned value is negative.</exception>
+    public long MaxBytes
+    {
+        get => _maxBytes;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _maxBytes = value;
+        }
+    }
 }

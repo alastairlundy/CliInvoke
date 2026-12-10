@@ -10,6 +10,8 @@
 using CliInvoke.Core.Exceptions;
 using CliInvoke.Processes;
 
+using TUnit.Core.Exceptions;
+
 // MA0032 ("use an overload with a CancellationToken argument") suggests passing a token to
 // Task.WaitAsync here. Suppressed deliberately: in these tests the caller's token has already
 // been cancelled when WaitAsync is called, so passing it would make WaitAsync throw
@@ -24,15 +26,17 @@ namespace CliInvoke.Tests.Invokers.Cancellation;
 ///     <c>CancellationThrowsException</c> is false (the default), a cancelled buffered run
 ///     returns a normal <see cref="BufferedProcessResult"/> with <c>Canceled</c> set instead
 ///     of throwing an <see cref="OperationCanceledException"/>; when it is true, the OCE
-///     propagates. Raw mode's already-correct behaviour is covered as a regression guard.
+///     propagates. A cancelled run keeps output that completed before cancellation, and a
+///     drain cancelled with the run contributes no output. Raw mode is a regression guard.
 /// </summary>
 public class BufferedCancellationContractTests
 {
     /// <summary>
     ///     Buffered mode with the default exit configuration
     ///     (<c>CancellationThrowsException = false</c>): cancelling the caller's token
-    ///     mid-run must complete normally with <c>Canceled</c> set and empty captured
-    ///     output, not throw an <see cref="OperationCanceledException"/>.
+    ///     mid-run must complete normally with <c>Canceled</c> set instead of throwing an
+    ///     <see cref="OperationCanceledException"/>. The helper writes no output and its
+    ///     drain is cancelled with the run, so the captured output is empty.
     /// </summary>
     [Test]
     public async Task Buffered_CallerCancellation_DefaultExitConfiguration_ReturnsCanceledResultWithoutThrowing()
@@ -75,12 +79,65 @@ public class BufferedCancellationContractTests
             if (!process.HasExited)
             {
                 await process.Kill().ConfigureAwait(true);
+                // Kill returns promptly after requesting termination. Wait explicitly
+                // before disposing and removing the helper's marker file.
+                await process.WaitForExitOrTimeoutAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
             }
 
             process.Dispose();
 
             if (File.Exists(markerPath))
                 File.Delete(markerPath);
+        }
+    }
+
+    /// <summary>
+    ///     A cancelled buffered run keeps output that finished before cancellation. The
+    ///     child writes its line and closes stdout, so the drain completes while the wait
+    ///     is still pending. Cancelling the caller's token afterwards must return that
+    ///     completed text with <c>Canceled</c> set, not discard it.
+    /// </summary>
+    [Test]
+    public async Task Buffered_CancellationAfterDrainCompletes_PreservesCapturedOutput()
+    {
+        (string targetFilePath, string arguments) = GetWriteThenSleepCommand();
+
+        ProcessConfiguration configuration = new(targetFilePath, arguments, outputRedirection: true);
+        ProcessExitConfiguration exitConfiguration = new(
+            ProcessTimeoutPolicy.None,
+            ProcessExitBehaviour.ForcefulExit,
+            ProcessExceptionBehaviour.SuppressExceptions,
+            cancellationThrowsException: false);
+
+        using CancellationTokenSource cancellationTokenSource = new();
+        cancellationTokenSource.CancelAfter(TimeSpan.FromSeconds(5));
+
+        ExternalProcess process = new(new FilePathResolver(), configuration, exitConfiguration);
+
+        try
+        {
+            process.Start();
+
+            BufferedProcessResult result = await process
+                .CaptureBufferedResultAsync(cancellationTokenSource.Token)
+                .WaitAsync(TimeSpan.FromSeconds(20)).ConfigureAwait(true);
+
+            await Assert.That(result.Canceled).IsTrue();
+            await Assert.That(result.StandardOutput).IsEqualTo("completed-output");
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                await process.Kill().ConfigureAwait(true);
+                // Kill returns promptly after requesting termination. Wait explicitly
+                // before disposing.
+                await process.WaitForExitOrTimeoutAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            }
+
+            process.Dispose();
         }
     }
 
@@ -132,6 +189,10 @@ public class BufferedCancellationContractTests
             if (!process.HasExited)
             {
                 await process.Kill().ConfigureAwait(true);
+                // Kill returns promptly after requesting termination. Wait explicitly
+                // before disposing and removing the helper's marker file.
+                await process.WaitForExitOrTimeoutAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
             }
 
             process.Dispose();
@@ -189,6 +250,10 @@ public class BufferedCancellationContractTests
             if (!process.HasExited)
             {
                 await process.Kill().ConfigureAwait(true);
+                // Kill returns promptly after requesting termination. Wait explicitly
+                // before disposing and removing the helper's marker file.
+                await process.WaitForExitOrTimeoutAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
             }
 
             process.Dispose();
@@ -238,6 +303,10 @@ public class BufferedCancellationContractTests
             if (!process.HasExited)
             {
                 await process.Kill().ConfigureAwait(true);
+                // Kill returns promptly after requesting termination. Wait explicitly
+                // before disposing and removing the helper's marker file.
+                await process.WaitForExitOrTimeoutAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
             }
 
             process.Dispose();
@@ -245,5 +314,19 @@ public class BufferedCancellationContractTests
             if (File.Exists(markerPath))
                 File.Delete(markerPath);
         }
+    }
+
+    /// <summary>
+    ///     Returns a child that writes one line, closes its stdout pipe, then sleeps.
+    ///     Closing stdout completes the output drain before cancellation, so the test can
+    ///     check that completed output survives a cancelled run. The compiled helper is
+    ///     used on every platform: closing <c>Console.Out</c> in a plain .NET child
+    ///     releases the pipe write handle, while a PowerShell host keeps its own stdout
+    ///     writer open and never signals end-of-file.
+    /// </summary>
+    private static (string TargetFilePath, string Arguments) GetWriteThenSleepCommand()
+    {
+        string helperPath = ProcessTestHelper.GetSignalTrappingHelperPath();
+        return (helperPath, "write-close-sleep completed-output 30");
     }
 }

@@ -40,12 +40,23 @@ namespace CliInvoke.Extensions;
 ///         <c>AddCliInvokeSpecializations</c> from that package alongside <c>AddCliInvoke</c>
 ///         when using <c>UsePowerShell()</c> or <c>UseCmd()</c>.
 ///     </para>
+///     <para>
+///         Every registration uses TryAdd semantics. A service your code registers before
+///         calling <c>AddCliInvoke</c> is kept; the library does not replace it. Calling
+///         <c>AddCliInvoke</c> again with a different lifetime does not re-register any
+///         service. The first registration for each service type stays in the container.
+///     </para>
 /// </remarks>
 public static class AddCliInvokeExtensions
 {
     /// <summary>
     ///     Registers CliInvoke's core types and middleware in the DI container.
     /// </summary>
+    /// <remarks>
+    ///     Registrations use TryAdd semantics: a service your code registers before this
+    ///     call is kept, and calling this method again with a different lifetime does not
+    ///     re-register any service. The first registration for each service type wins.
+    /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     /// <param name="lifetime">The service lifetime to use if specified; Scoped otherwise.</param>
     /// <returns>The updated service collection with the added CliInvoke services set up.</returns>
@@ -67,6 +78,8 @@ public static class AddCliInvokeExtensions
         ///     The callback receives an <see cref="IProcessMiddlewareBuilder"/> and can compose
         ///     middleware using <c>UseMiddleware()</c>, <c>UseMiddleware&lt;T&gt;()</c>,
         ///     <c>UseLogging()</c>, <c>UsePostExitValidation()</c>, etc.
+        ///     Registrations use TryAdd semantics: a service your code registers before this
+        ///     call takes precedence, including <see cref="IProcessInvoker"/>.
         /// </remarks>
         /// <param name="configure">
         ///     A delegate that configures the middleware pipeline.
@@ -92,9 +105,11 @@ public static class AddCliInvokeExtensions
         /// <summary>
         ///     Core implementation shared by both <see cref="AddCliInvoke(IServiceCollection, ServiceLifetime)"/>
         ///     and <see cref="AddCliInvoke(IServiceCollection, Action{IProcessMiddlewareBuilder}, ServiceLifetime)"/>.
-        ///     When <paramref name="configure"/> is <c>null</c>, a default <see cref="ProcessInvoker"/>
-        ///     with no custom middleware is registered. Null is intentionally allowed here because the
-        ///     parameterless public overload delegates to this method without a configure callback.
+        ///     When <paramref name="configure"/> is <c>null</c>, the default registration is a
+        ///     <see cref="ProcessInvoker"/> with no custom middleware. Every registration here is
+        ///     TryAdd, so an existing registration for a service type is left in place. Null is
+        ///     intentionally allowed here because the parameterless public overload delegates to
+        ///     this method without a configure callback.
         /// </summary>
         private IServiceCollection ConfigureCliInvokeServices(Action<IProcessMiddlewareBuilder>? configure,
             ServiceLifetime lifetime)
@@ -111,13 +126,13 @@ public static class AddCliInvokeExtensions
                         new ProcessResultValidator<BufferedProcessResult>(
                             [CommonValidationRules<BufferedProcessResult>.ExitCodeZeroRule()]));
 
-                    services.AddSingleton<IExternalProcessFactory, ExternalProcessFactory>();
-                    services.AddSingleton<IProcessConfigurationBuilder>(_ =>
+                    services.TryAddSingleton<IExternalProcessFactory, ExternalProcessFactory>();
+                    services.TryAddSingleton<IProcessConfigurationBuilder>(_ =>
                         new ProcessConfigurationBuilder(string.Empty));
 
                     if (configure is not null)
                     {
-                        services.AddSingleton<IProcessInvoker>(sp =>
+                        services.TryAddSingleton<IProcessInvoker>(sp =>
                         {
                             IExternalProcessFactory factory = sp.GetRequiredService<IExternalProcessFactory>();
                             ProcessMiddlewareBuilder builder = new(sp);
@@ -128,11 +143,12 @@ public static class AddCliInvokeExtensions
                     }
                     else
                     {
-                        services.AddSingleton<IProcessInvoker, ProcessInvoker>();
+                        services.TryAddSingleton<IProcessInvoker, ProcessInvoker>();
                     }
 
-                    services.AddSingleton<IRunnerConfigurationFactory, RunnerConfigurationFactory>();
-                    services.AddSingleton<IShellDetector, ShellDetector>();
+                    services.TryAddSingleton<IRunnerConfigurationFactory,
+                        RunnerConfigurationFactory>();
+                    services.TryAddSingleton<IShellDetector, ShellDetector>();
                     break;
                 case ServiceLifetime.Scoped:
                     services.TryAddScoped<IFilePathResolver, FilePathResolver>();
@@ -144,13 +160,13 @@ public static class AddCliInvokeExtensions
                         new ProcessResultValidator<BufferedProcessResult>(
                             [CommonValidationRules<BufferedProcessResult>.ExitCodeZeroRule()]));
 
-                    services.AddScoped<IExternalProcessFactory, ExternalProcessFactory>();
-                    services.AddScoped<IProcessConfigurationBuilder>(_ =>
+                    services.TryAddScoped<IExternalProcessFactory, ExternalProcessFactory>();
+                    services.TryAddScoped<IProcessConfigurationBuilder>(_ =>
                         new ProcessConfigurationBuilder(string.Empty));
 
                     if (configure is not null)
                     {
-                        services.AddScoped<IProcessInvoker>(sp =>
+                        services.TryAddScoped<IProcessInvoker>(sp =>
                         {
                             IExternalProcessFactory factory = sp.GetRequiredService<IExternalProcessFactory>();
                             ProcessMiddlewareBuilder builder = new(sp);
@@ -161,11 +177,12 @@ public static class AddCliInvokeExtensions
                     }
                     else
                     {
-                        services.AddScoped<IProcessInvoker, ProcessInvoker>();
+                        services.TryAddScoped<IProcessInvoker, ProcessInvoker>();
                     }
 
-                    services.AddScoped<IRunnerConfigurationFactory, RunnerConfigurationFactory>();
-                    services.AddScoped<IShellDetector, ShellDetector>();
+                    services.TryAddScoped<IRunnerConfigurationFactory,
+                        RunnerConfigurationFactory>();
+                    services.TryAddScoped<IShellDetector, ShellDetector>();
                     break;
                 case ServiceLifetime.Transient:
                     services.TryAddTransient<IFilePathResolver, FilePathResolver>();
@@ -177,13 +194,13 @@ public static class AddCliInvokeExtensions
                         new ProcessResultValidator<BufferedProcessResult>(
                             [CommonValidationRules<BufferedProcessResult>.ExitCodeZeroRule()]));
 
-                    services.AddTransient<IExternalProcessFactory, ExternalProcessFactory>();
-                    services.AddTransient<IProcessConfigurationBuilder>(_ =>
+                    services.TryAddTransient<IExternalProcessFactory, ExternalProcessFactory>();
+                    services.TryAddTransient<IProcessConfigurationBuilder>(_ =>
                         new ProcessConfigurationBuilder(string.Empty));
 
                     if (configure is not null)
                     {
-                        services.AddTransient<IProcessInvoker>(sp =>
+                        services.TryAddTransient<IProcessInvoker>(sp =>
                         {
                             IExternalProcessFactory factory = sp.GetRequiredService<IExternalProcessFactory>();
                             ProcessMiddlewareBuilder builder = new(sp);
@@ -194,11 +211,12 @@ public static class AddCliInvokeExtensions
                     }
                     else
                     {
-                        services.AddTransient<IProcessInvoker, ProcessInvoker>();
+                        services.TryAddTransient<IProcessInvoker, ProcessInvoker>();
                     }
 
-                    services.AddTransient<IRunnerConfigurationFactory, RunnerConfigurationFactory>();
-                    services.AddTransient<IShellDetector, ShellDetector>();
+                    services.TryAddTransient<IRunnerConfigurationFactory,
+                        RunnerConfigurationFactory>();
+                    services.TryAddTransient<IShellDetector, ShellDetector>();
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(lifetime),
@@ -224,7 +242,10 @@ public static class AddCliInvokeExtensions
         ///     so that a consumer-supplied registration for any of these types takes precedence. The
         ///     middleware lifetimes match the invoker lifetime to avoid capturing scoped services into a
         ///     singleton. <see cref="LoggingMiddleware"/> falls back to <see cref="NullLogger{T}.Instance"/>
-        ///     when no <see cref="ILogger{T}"/> is registered. Platform middleware
+        ///     when no <see cref="ILogger{T}"/> is registered. It resolves an optional
+        ///     <c>Func&lt;string?, string&gt;</c> from the container and passes it to the
+        ///     constructor as the redactor. Register that delegate in DI to use a central redactor
+        ///     such as Microsoft's <c>Microsoft.Extensions.Compliance.Redaction</c>. Platform middleware
         ///     (<c>PowerShellMiddleware</c>, <c>CmdMiddleware</c>) is not registered here; users of the
         ///     CliInvoke.Specializations package register it via that package's
         ///     <c>AddCliInvokeSpecializations</c>.
@@ -235,7 +256,8 @@ public static class AddCliInvokeExtensions
             services.TryAdd(ServiceDescriptor.Describe(
                 typeof(LoggingMiddleware),
                 sp => new LoggingMiddleware(
-                    sp.GetService<ILogger<LoggingMiddleware>>() ?? NullLogger<LoggingMiddleware>.Instance),
+                    sp.GetService<ILogger<LoggingMiddleware>>() ?? NullLogger<LoggingMiddleware>.Instance,
+                    sp.GetService<Func<string?, string>>()),
                 lifetime));
 
             services.TryAdd(ServiceDescriptor.Describe(

@@ -65,4 +65,40 @@ public class ProcessStartInfoArgumentValidationTests
 
         await Assert.That(process.StartInfo.ArgumentList).Contains("value&name");
     }
+
+    [Test]
+    public async Task UseShellExecution_WithArgumentListAndNoArguments_ThrowsBeforeLaunch()
+    {
+        ProcessConfiguration configuration = new("app.exe", new[] { "--flag" })
+        {
+            UseShellExecution = true,
+        };
+
+        InvalidOperationException exception = await Assert
+            .That(() => new ProcessWrapper(configuration,
+                new FileInfo(configuration.TargetFilePath)))
+            .Throws<InvalidOperationException>();
+
+        await Assert.That(exception.Message).IsEqualTo(
+            "UseShellExecute ignores ProcessStartInfo.ArgumentList, so this invocation " +
+            "would run the shell with no command; pass the command as Arguments when " +
+            "UseShellExecution is set, or leave UseShellExecution false to deliver " +
+            "the ArgumentList verbatim.");
+    }
+
+    [Test]
+    public async Task UseShellExecution_WithArgumentsOnly_IsAccepted()
+    {
+        ProcessConfiguration configuration = new("app.exe", "--flag value")
+        {
+            UseShellExecution = true,
+        };
+
+        using ProcessWrapper process =
+            new(configuration, new FileInfo(configuration.TargetFilePath));
+
+        await Assert.That(process.StartInfo.UseShellExecute).IsTrue();
+        await Assert.That(process.StartInfo.Arguments).IsEqualTo("--flag value");
+        await Assert.That(process.StartInfo.ArgumentList.Count).IsEqualTo(0);
+    }
 }

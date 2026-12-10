@@ -9,6 +9,7 @@
 
 using System.Linq;
 
+using CliInvoke.Factories;
 using CliInvoke.Internal.Versions;
 
 namespace CliInvoke;
@@ -16,21 +17,29 @@ namespace CliInvoke;
 /// <summary>
 ///     Resolves the default shell on Windows, macOS, and Linux.
 /// </summary>
+/// <remarks>
+///     Detection probes run on a dedicated middleware-free pipeline built from a fresh
+///     <see cref="ProcessInvoker"/> and <see cref="ExternalProcessFactory"/>. User middleware
+///     configured on the application's <see cref="IProcessInvoker"/> does not apply to those
+///     probes, so truncation caps, validators, and retry policies cannot change detection.
+/// </remarks>
 public class ShellDetector : IShellDetector
 {
     private readonly IFilePathResolver _filePathResolver;
-    private readonly IProcessInvoker _processInvoker;
+    private readonly IProcessInvoker _probeInvoker;
 
     private readonly bool isUnix;
 
     /// <summary>
-    ///     Initialises a new instance using the specified process invoker and file path resolver.
+    ///     Initialises a new instance using the specified file path resolver. Detection probes
+    ///     use a private invoker with no middleware.
     /// </summary>
-    public ShellDetector(IProcessInvoker processInvoker, IFilePathResolver filePathResolver)
+    /// <param name="filePathResolver">The resolver used to locate shell executables.</param>
+    public ShellDetector(IFilePathResolver filePathResolver)
     {
-        _processInvoker = processInvoker;
         _filePathResolver = filePathResolver;
-        
+        _probeInvoker = new ProcessInvoker(new ExternalProcessFactory());
+
         isUnix = OperatingSystem.IsAndroid() || OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD() ||
                  OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst();
     }
@@ -71,7 +80,7 @@ public class ShellDetector : IShellDetector
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        BufferedProcessResult execResult = await _processInvoker.ExecuteBufferedAsync(
+        BufferedProcessResult execResult = await _probeInvoker.ExecuteBufferedAsync(
             execConfiguration, ProcessExitConfiguration.CreateGraceful(), cancellationToken).ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -84,7 +93,7 @@ public class ShellDetector : IShellDetector
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        BufferedProcessResult shellInfoResult = await _processInvoker.ExecuteBufferedAsync(
+        BufferedProcessResult shellInfoResult = await _probeInvoker.ExecuteBufferedAsync(
             shellInfoProcessConfig, ProcessExitConfiguration.CreateGraceful(), cancellationToken).ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -130,7 +139,7 @@ public class ShellDetector : IShellDetector
                 powershell5PlusFileInfo.FullName,
                 "-NoProfile -NonInteractive -Command $PSVersionTable.PSVersion.ToString()");
 
-            BufferedProcessResult result = await _processInvoker.ExecuteBufferedAsync(
+            BufferedProcessResult result = await _probeInvoker.ExecuteBufferedAsync(
                 powershellConfig,
                 ProcessExitConfiguration.CreateGraceful(), cancellationToken).ConfigureAwait(false);
 
@@ -159,7 +168,7 @@ public class ShellDetector : IShellDetector
             ProcessConfiguration cmdConfig = new ProcessConfiguration(
                 cmdExeInfo.FullName, "/c ver");
 
-            BufferedProcessResult result = await _processInvoker.ExecuteBufferedAsync(cmdConfig,
+            BufferedProcessResult result = await _probeInvoker.ExecuteBufferedAsync(cmdConfig,
                 ProcessExitConfiguration.CreateGraceful(), cancellationToken).ConfigureAwait(false);
 
             // Parse the banner defensively (e.g. "Microsoft Windows [Version 10.0.19045.3803]")

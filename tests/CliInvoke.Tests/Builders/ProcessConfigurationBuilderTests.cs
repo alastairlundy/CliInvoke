@@ -111,6 +111,65 @@ public class ProcessConfigurationBuilderTests
         await Assert.That(newArguments.Arguments).IsEqualTo("--arg-value=value");
     }
 
+    [Test]
+    public async Task SetArguments_Enumerable_PopulatesArgumentListVerbatim()
+    {
+        // Arrange — escapeArguments is retained for source compatibility but does not
+        // apply to verbatim argument-list entries.
+        IProcessConfigurationBuilder builder = new ProcessConfigurationBuilder("test.exe")
+            .SetArguments(["one two", "", "a\"b", "--flag"], escapeArguments: true);
+
+        // Act
+        ProcessConfiguration config = builder.Build();
+
+        // Assert — one entry per token, empty string preserved, no quoting/escaping and
+        // no single-string Arguments (an empty ArgumentList is not the fallback here).
+        await Assert.That(config.Arguments).IsEmpty();
+        await Assert.That(config.ArgumentList).Count().IsEqualTo(4);
+        await Assert.That(config.ArgumentList[0]).IsEqualTo("one two");
+        await Assert.That(config.ArgumentList[1]).IsEmpty();
+        await Assert.That(config.ArgumentList[2]).IsEqualTo("a\"b");
+        await Assert.That(config.ArgumentList[3]).IsEqualTo("--flag");
+    }
+
+    [Test]
+    public async Task SetArguments_Enumerable_EmptyList_LeavesArgumentListEmpty()
+    {
+        // Arrange
+        IProcessConfigurationBuilder builder = new ProcessConfigurationBuilder("test.exe")
+            .SetArguments([]);
+
+        // Act
+        ProcessConfiguration config = builder.Build();
+
+        // Assert
+        await Assert.That(config.Arguments).IsEmpty();
+        await Assert.That(config.ArgumentList).IsEmpty();
+    }
+
+    [Test]
+    public async Task SetArguments_Enumerable_NullList_ThrowsArgumentNullException()
+    {
+        // Arrange
+        IProcessConfigurationBuilder builder = new ProcessConfigurationBuilder("test.exe");
+
+        // Act & Assert
+        await Assert.That(() => builder.SetArguments((IEnumerable<string>)null!))
+            .Throws<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task SetArguments_Enumerable_NullEntry_ThrowsArgumentNullException()
+    {
+        // Arrange
+        IProcessConfigurationBuilder builder = new ProcessConfigurationBuilder("test.exe");
+        string[] values = ["ok", null!];
+
+        // Act & Assert
+        await Assert.That(() => builder.SetArguments(values))
+            .Throws<ArgumentNullException>();
+    }
+
     [SupportedOSPlatform("windows")]
     [Test]
     public async Task TestReconfiguredUserCredential()

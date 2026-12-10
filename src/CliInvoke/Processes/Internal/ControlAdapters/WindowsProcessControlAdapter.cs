@@ -94,26 +94,27 @@ internal partial class WindowsProcessControlAdapter : BaseProcessControlAdapter
         // A refused by-ID lookup here means nothing was frozen.
         uint actualPid = GetProcessId(process.Handle);
 
-        Process proc;
-        
+        Process? found;
 #if NET11_0
         // net11.0: TryGetProcessById replaces GetProcessById+catch; false means already exited.
-        if (!Process.TryGetProcessById((int)actualPid, out Process? found))
+        if (!Process.TryGetProcessById((int)actualPid, out found))
         {
             return;
         }
-
-        proc = found;
 #else
         try
         {
-            proc = Process.GetProcessById((int)actualPid);
+            found = Process.GetProcessById((int)actualPid);
         }
         catch (ArgumentException)
         {
             return;
         }
 #endif
+
+        // The by-ID lookup opens a handle owned by this method. Dispose it on every exit
+        // path, including a thread-enumeration failure or a SuspendThread exception.
+        using Process proc = found!;
 
         ProcessThreadCollection threads;
         try

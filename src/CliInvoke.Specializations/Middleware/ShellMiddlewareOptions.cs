@@ -20,17 +20,28 @@ namespace CliInvoke.Specializations.Middleware;
 public sealed class ShellMiddlewareOptions
 {
     /// <summary>
-    ///     Gets the default options instance with both flags set to <c>false</c>.
+    ///     Gets a new options instance with both flags set to <c>false</c>.
     /// </summary>
-    public static ShellMiddlewareOptions Default { get; } = new();
+    /// <remarks>
+    ///     Each access returns a fresh instance with the defaults documented here. Those defaults
+    ///     cannot be mutated. Construct an instance with an object initializer to set either flag.
+    /// </remarks>
+    public static ShellMiddlewareOptions Default => new();
 
     /// <summary>
-    ///     Gets or sets a value indicating whether PowerShell should create a new window when launched.
+    ///     Gets a value indicating whether PowerShell should create a new window when launched.
     /// </summary>
-    public bool WindowCreation { get; set; }
+    /// <remarks>
+    ///     Set this property in an object initializer when constructing an instance.
+    /// </remarks>
+    public bool WindowCreation { get; init; }
 
     /// <summary>
-    ///     Gets or sets a value indicating whether to use shell execution semantics for the wrapped process.
+    ///     Gets a value indicating whether to use shell execution semantics for the
+    ///     wrapped process.
     /// </summary>
-    public bool UseShellExecution { get; set; }
+    /// <remarks>
+    ///     Set this property in an object initializer when constructing an instance.
+    /// </remarks>
+    public bool UseShellExecution { get; init; }
 }

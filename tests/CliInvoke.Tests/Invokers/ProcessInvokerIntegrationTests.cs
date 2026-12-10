@@ -62,8 +62,13 @@ public class ProcessInvokerIntegrationTests
         await Assert.That(result.ExitCode).IsEqualTo(0);
     }
 
+    /// <summary>
+    ///     A pre-cancelled token resolves as a caller cancellation under the exit
+    ///     configuration. With the result contract the raw run returns <c>Canceled</c>
+    ///     instead of throwing.
+    /// </summary>
     [Test]
-    public async Task ExecuteAsync_PreCancelledToken_ThrowsOperationCanceledException()
+    public async Task ExecuteAsync_PreCancelledToken_ReturnsCanceledResult()
     {
         IProcessInvoker processInvoker =
             _testFixture.ServiceProvider.GetRequiredService<IProcessInvoker>();
@@ -71,15 +76,19 @@ public class ProcessInvokerIntegrationTests
         ProcessConfiguration config =
             new ProcessConfiguration(_targetFilePath, ProcessTestHelper.GetExitingArguments());
 
-        await Assert.That(async () =>
-                await processInvoker.ExecuteAsync(config,
-                    ProcessExitConfiguration.CreateGraceful(),
-                    new CancellationToken(true)).ConfigureAwait(true))
-            .Throws<OperationCanceledException>();
+        ProcessResult result = await processInvoker.ExecuteAsync(config,
+            ProcessExitConfiguration.CreateGraceful(),
+            new CancellationToken(true)).ConfigureAwait(true);
+
+        await Assert.That(result.Canceled).IsTrue();
     }
 
+    /// <summary>
+    ///     The buffered run follows the same pre-cancelled-token contract as the raw run:
+    ///     a canceled result rather than an <see cref="OperationCanceledException"/>.
+    /// </summary>
     [Test]
-    public async Task ExecuteBufferedAsync_PreCancelledToken_ThrowsOperationCanceledException()
+    public async Task ExecuteBufferedAsync_PreCancelledToken_ReturnsCanceledResult()
     {
         IProcessInvoker processInvoker =
             _testFixture.ServiceProvider.GetRequiredService<IProcessInvoker>();
@@ -87,11 +96,11 @@ public class ProcessInvokerIntegrationTests
         ProcessConfiguration config =
             new ProcessConfiguration(_targetFilePath, ProcessTestHelper.GetExitingArguments());
 
-        await Assert.That(async () =>
-                await processInvoker.ExecuteBufferedAsync(config,
-                    ProcessExitConfiguration.CreateGraceful(),
-                    new CancellationToken(true)).ConfigureAwait(true))
-            .Throws<OperationCanceledException>();
+        BufferedProcessResult result = await processInvoker.ExecuteBufferedAsync(config,
+            ProcessExitConfiguration.CreateGraceful(),
+            new CancellationToken(true)).ConfigureAwait(true);
+
+        await Assert.That(result.Canceled).IsTrue();
     }
 
 }

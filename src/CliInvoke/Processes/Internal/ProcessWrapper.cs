@@ -550,13 +550,18 @@ internal class ProcessWrapper : Process
 
     #region Piping Standard Inputs and Outputs
     /// <summary>
-    ///     Asynchronously pipes the standard input from a source stream to a specified process,
-    ///     then closes the child's stdin write end so the child receives an end-of-file signal
-    ///     on every exit path of the piping (successful copy, cancellation, or source-stream error).
+    ///     Copies bytes from a caller-owned source stream into the child's standard input pipe,
+    ///     then closes the child's stdin write end so the child receives end-of-file on every
+    ///     exit path of the piping (successful copy, cancellation, or source-stream error).
     /// </summary>
     /// <remarks>
-    ///     The close targets only the child's pipe write end. The caller-owned source stream is
-    ///     never closed or disposed by this method. All exceptions propagate to the caller.
+    ///     The source is the caller's flushed <c>StandardInput.BaseStream</c>. This method copies
+    ///     its bytes from the current position and applies no encoding. The close targets only
+    ///     the child's pipe write end and uses the writer cached by <c>Start()</c>, so a child
+    ///     that exits during the copy cannot defeat cleanup by making the
+    ///     <c>StandardInput</c> property throw. The property is read only when the cache is
+    ///     empty. The caller-owned source stream is never closed or disposed by this method.
+    ///     All exceptions propagate to the caller.
     /// </remarks>
     /// <param name="source">The stream from which to read the standard input data.</param>
     /// <param name="cancellationToken">A cancellation token that aborts the copy.</param>
@@ -575,8 +580,11 @@ internal class ProcessWrapper : Process
             }
             finally
             {
-                // In the finally so EOF is delivered on every exit path; see remarks above.
-                _cachedStdInWriter?.Close();
+                // Close the cached writer so EOF is delivered even if the child exited
+                // during the copy and the StandardInput property now throws. The
+                // property is a fallback for starts that could not cache the writer.
+                StreamWriter writer = _cachedStdInWriter ?? StandardInput;
+                writer.Close();
             }
         }
     }
@@ -1037,6 +1045,69 @@ internal class ProcessWrapper : Process
     }
 
     /// <summary>
+    ///     Resolves a token that was already cancelled when the wait was entered. No cancellation
+    ///     machinery was armed, so the child is resolved under the configured
+    ///     <see cref="ProcessExitConfiguration.RequestedCancellationExitBehaviour"/> exactly as a
+    ///     mid-run caller cancellation is, and the exit configuration decides whether the
+    ///     <see cref="OperationCanceledException"/> reaches the caller.
+    /// </summary>
+    /// <remarks>
+    ///     A started child is never left running: the configured exit behaviour either waits for
+    ///     it or terminates it. Nothing is killed when no child was started. The semaphore was
+    ///     never acquired on this path, so this method does not release it.
+    /// </remarks>
+    /// <param name="processExitConfiguration">The exit configuration governing the resolution.</param>
+    /// <param name="oce">The cancellation exception raised by the semaphore acquire.</param>
+    private async Task ResolvePreCancelledTokenAsync(
+        ProcessExitConfiguration processExitConfiguration, OperationCanceledException oce)
+    {
+        long expectedExitTick = CancellationHelper.CalculateExpectedExitTick(processExitConfiguration);
+        ProcessDiagnostic diagnostic = CaptureDiagnostic();
+
+        // Persist the reason before the exit behaviour can throw so Canceled stays true on
+        // every path, matching CancelWithInterrupt's ordering.
+        _cancellationReason = CancellationReason.RequestedCancellation;
+
+        if (HasStarted)
+        {
+            await HandleCancellationMode(processExitConfiguration,
+                CancellationReason.RequestedCancellation,
+                processExitConfiguration.TimeoutPolicy.TimeoutThreshold).ConfigureAwait(false);
+        }
+
+        // A forceful exit returns before the OS reaps the child. Poll as the wait paths do
+        // so ExitCode and ExitTime are readable when the caller builds the result. A wrapper
+        // that never started has nothing to reap, so the poll is skipped entirely.
+        if (HasStarted)
+        {
+            bool exited;
+            try { exited = HasExited; }
+            catch (ObjectDisposedException) { exited = true; }
+            catch (InvalidOperationException) { exited = false; }
+
+            if (!exited)
+            {
+                DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+                while (true)
+                {
+                    try { exited = HasExited; }
+                    catch (ObjectDisposedException) { exited = true; }
+                    catch (InvalidOperationException) { exited = false; }
+                    if (exited || DateTime.UtcNow >= deadline)
+                        break;
+                    try { await Task.Delay(25, CancellationToken.None).ConfigureAwait(false); }
+                    catch { break; }
+                }
+            }
+        }
+
+        EnsureExitTime();
+
+        CancellationHelper.HandleCancellationExceptions(expectedExitTick,
+            CancellationReason.RequestedCancellation, processExitConfiguration, oce, diagnostic);
+    }
+
+    /// <summary>
     ///     Unified critical section for wait+cancel flows. Owns the semaphore acquire/release pair.
     ///     <paramref name="isGraceful"/> selects between pure-cancellation and graceful-timeout behaviour.
     /// </summary>
@@ -1051,12 +1122,11 @@ internal class ProcessWrapper : Process
         }
         catch (OperationCanceledException oce)
         {
-            // The token was already cancelled on entry, so no cancellation machinery was ever armed for this wait
-            // and nothing will terminate the child. Without this forceful exit, a pre-cancelled invocation would
-            // orphan the started child: the caller receives the exception and holds no handle to it.
-            ProcessDiagnostic diagnostic = CaptureDiagnostic();
-            ForcefulExit();
-            throw new CliInvokeCanceledException(oce.Message, oce, oce.CancellationToken, diagnostic.ProcessId, diagnostic, diagnostic.Elapsed);
+            // A pre-cancelled token never armed this wait's cancellation. Resolve it like a
+            // mid-run caller cancellation so the exit configuration decides between a Canceled
+            // result and a normalized exception, and a started child is never left running.
+            await ResolvePreCancelledTokenAsync(processExitConfiguration, oce).ConfigureAwait(false);
+            return;
         }
 
         if (!semaphoreAcquired)
@@ -1069,6 +1139,11 @@ internal class ProcessWrapper : Process
         // Captured before the wait so exception handling measures how far the cancellation resolved from the expected exit time.
         long expectedExitTick = CancellationHelper.CalculateExpectedExitTick(processExitConfiguration);
 
+        // Set when the caller's token causes the OCE. CancelWithInterrupt resolves the exit under
+        // RequestedCancellationExitBehaviour, so the finally below leaves that path alone. Genuine
+        // failures keep the forceful fallback.
+        bool callerCancellationHandled = false;
+
         try
         {
             if (isGraceful)
@@ -1080,9 +1155,17 @@ internal class ProcessWrapper : Process
                 Task firstExitWatch = WaitForExitSafeAsync(cancellationToken);
                 await Task.WhenAny([firstExitWatch, cancelWithInterruptTask]).ConfigureAwait(false);
 
+                // ProcessTimeoutPolicy rejects out-of-range thresholds at construction. A custom
+                // configuration can still supply one, so check the value before the int cast and
+                // Task.Delay. This raises the argument error here instead of mid-wait.
+                double timeoutSeconds = processExitConfiguration.TimeoutPolicy.TimeoutThreshold.TotalSeconds;
+                if (timeoutSeconds is < 0 or > int.MaxValue)
+                    throw new ArgumentException(
+                        $"TimeoutThreshold must be between zero and {int.MaxValue} seconds.",
+                        nameof(processExitConfiguration));
+
                 Task interruptGraceDelay = Task.Delay(
-                    TimeSpan.FromSeconds(
-                        CalculatePostInterruptGracePeriodSeconds((int)processExitConfiguration.TimeoutPolicy.TimeoutThreshold.TotalSeconds)),
+                    TimeSpan.FromSeconds(CalculatePostInterruptGracePeriodSeconds((int)timeoutSeconds)),
                     cancellationToken);
                 Task secondExitWatch = WaitForExitSafeAsync(cancellationToken);
                 await Task.WhenAny([interruptGraceDelay, secondExitWatch]).ConfigureAwait(false);
@@ -1118,6 +1201,7 @@ internal class ProcessWrapper : Process
         }
         catch (OperationCanceledException) when (!isGraceful)
         {
+            callerCancellationHandled = cancellationToken.IsCancellationRequested;
             await CancelWithInterrupt(TimeSpan.Zero,
                 processExitConfiguration, cancellationToken).ConfigureAwait(false);
         }
@@ -1131,7 +1215,10 @@ internal class ProcessWrapper : Process
         }
         finally
         {
-            if (!HasExited && !isGraceful)
+            // CancelWithInterrupt resolves caller-requested cancellation. This fallback applies to
+            // unresolved exits and genuine failures. The bounded reaping poll below still runs for
+            // every path.
+            if (!HasExited && !isGraceful && !callerCancellationHandled)
                 ForcefulExit();
 
             // ForcefulExit (Kill) returns before the OS has reaped the child, so a caller reading ExitCode
@@ -1199,11 +1286,10 @@ internal class ProcessWrapper : Process
             }
             catch (OperationCanceledException oce)
             {
-                // Same pre-cancelled-token gap as WaitForExitCoreAsync: the throw escapes below this point's kill machinery,
-                // so terminate the started child here instead of orphaning it when the exception propagates.
-                ProcessDiagnostic diagnostic = CaptureDiagnostic();
-                ForcefulExit();
-                throw new CliInvokeCanceledException(oce.Message, oce, oce.CancellationToken, diagnostic.ProcessId, diagnostic, diagnostic.Elapsed);
+                // Same pre-cancelled-token gap as WaitForExitCoreAsync. Resolve it through
+                // the configured exit behaviour instead of forcing an unconditional throw.
+                await ResolvePreCancelledTokenAsync(exitConfiguration, oce).ConfigureAwait(false);
+                return;
             }
 
             if (!semaphoreAcquired)
@@ -1268,6 +1354,7 @@ internal class ProcessWrapper : Process
         ProcessExitConfiguration exitConfiguration, CancellationToken cancellationToken)
     {
         bool cancellationSuccess;
+        bool skipFinallyForcefulExit = false;
 
         // Captured before the wait so exception handling measures how far the
         // cancellation resolved from the expected exit time.
@@ -1303,7 +1390,14 @@ internal class ProcessWrapper : Process
             // cancellation time (e.g. still suspended) rather than a post-kill snapshot.
             ProcessDiagnostic diagnostic3 = CaptureDiagnostic();
 
-            cancellationSuccess = await HandleCancellationMode(exitConfiguration, cancellationReason).ConfigureAwait(false);
+            cancellationSuccess = await HandleCancellationMode(
+                exitConfiguration, cancellationReason, timeoutThreshold).ConfigureAwait(false);
+
+            // HandleCancellationMode resolves the caller cancellation through an interrupt and
+            // grace period, a wait for exit, or an immediate kill. Set the flag before the
+            // propagation decision, which can throw. The finally then leaves the child to that
+            // resolution.
+            skipFinallyForcefulExit = cancellationReason is CancellationReason.RequestedCancellation;
 
             CancellationHelper.HandleCancellationExceptions(expectedExitTick,
                 cancellationReason,
@@ -1311,23 +1405,60 @@ internal class ProcessWrapper : Process
         }
         finally
         {
-            if (!HasExited)
+            if (!skipFinallyForcefulExit && !HasExited)
                 ForcefulExit();
         }
 
         return cancellationSuccess;
     }
     
+    /// <summary>
+    ///     Delivers the interrupt for a caller-requested graceful cancellation. The child has the
+    ///     grace period to exit. This method force-kills a child that is still running afterwards.
+    /// </summary>
+    /// <remarks>
+    ///     Caller must already hold <c>_cancellationSemaphore</c>. The caller's token is already
+    ///     cancelled at this point. Both the signal delivery and the grace wait use
+    ///     <see cref="CancellationToken.None"/>. A cancelled token would abort the wait before the
+    ///     child could honour the interrupt.
+    /// </remarks>
     [UnsupportedOSPlatform("browser")]
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
-    private Task<bool> HandleCancellationMode(ProcessExitConfiguration exitConfiguration,
-        CancellationReason cancellationReason)
+    private async Task WaitForGracefulCancellationAsync(ProcessExitConfiguration exitConfiguration,
+        TimeSpan timeoutThreshold)
+    {
+        if (HasExited)
+            return;
+
+        await ProcessControlAdapter.SendInterruptSignalAsync(this,
+            CancellationReason.RequestedCancellation, exitConfiguration,
+            CancellationToken.None).ConfigureAwait(false);
+
+        int graceSeconds = CalculatePostInterruptGracePeriodSeconds((int)timeoutThreshold.TotalSeconds);
+        Task graceDelay = Task.Delay(TimeSpan.FromSeconds(graceSeconds), CancellationToken.None);
+        Task exitWatch = WaitForExitSafeAsync(CancellationToken.None);
+        await Task.WhenAny([graceDelay, exitWatch]).ConfigureAwait(false);
+        ObserveFault(graceDelay);
+        ObserveFault(exitWatch);
+
+        if (!HasExited)
+            ForcefulExit();
+    }
+
+    [UnsupportedOSPlatform("browser")]
+    [UnsupportedOSPlatform("ios")]
+    [UnsupportedOSPlatform("tvos")]
+    private async Task<bool> HandleCancellationMode(ProcessExitConfiguration exitConfiguration,
+        CancellationReason cancellationReason, TimeSpan timeoutThreshold)
     {
         switch (cancellationReason)
         {
             case CancellationReason.Timeout:
             {
+                // CancelWithInterrupt already sent the interrupt for a timer-driven graceful
+                // cancellation. WaitForExitCoreAsync handles the grace period and forceful
+                // fallback. This path is unchanged.
                 switch (exitConfiguration.TimeoutPolicy.TimeoutExitBehaviour)
                 {
                     case ProcessExitBehaviour.ForcefulExit:
@@ -1335,28 +1466,49 @@ internal class ProcessWrapper : Process
                         if (!HasExited)
                             ForcefulExit();
 
-                        return Task.FromResult(true);
+                        return true;
                     }
                     default:
-                        return Task.FromResult(HasExited);
+                        return HasExited;
                 }
             }
             case CancellationReason.RequestedCancellation or CancellationReason.NotKnown:
             default:
             {
+                // An explicit caller cancellation follows RequestedCancellationExitBehaviour.
+                // NotKnown comes from a genuine failure and keeps the legacy forceful fallback.
+                bool callerCancellation = cancellationReason is CancellationReason.RequestedCancellation;
+
                 switch (exitConfiguration.RequestedCancellationExitBehaviour)
                 {
                     case ProcessExitBehaviour.ForcefulExit:
                     {
                         if (!HasExited)
                             ForcefulExit();
-                        
-                        return Task.FromResult(true);
+
+                        return true;
                     }
                     case ProcessExitBehaviour.GracefulExit:
-                        return Task.FromResult(HasExited);
+                    {
+                        if (callerCancellation)
+                            await WaitForGracefulCancellationAsync(exitConfiguration, timeoutThreshold)
+                                .ConfigureAwait(false);
+
+                        return HasExited;
+                    }
                     case ProcessExitBehaviour.WaitForExit:
+                    {
+                        if (callerCancellation)
+                        {
+                            // The child decides when to exit. The caller's token is cancelled, so
+                            // the wait uses no cancellation token. It ends when the child exits
+                            // and never kills the child.
+                            await WaitForExitSafeAsync(CancellationToken.None).ConfigureAwait(false);
+                            return true;
+                        }
+
                         break;
+                    }
                     default:
                         throw new ArgumentOutOfRangeException(nameof(exitConfiguration),
                             exitConfiguration.RequestedCancellationExitBehaviour,
@@ -1367,7 +1519,7 @@ internal class ProcessWrapper : Process
             }
         }
 
-        return Task.FromResult(false);
+        return false;
     }
     #endregion
 }

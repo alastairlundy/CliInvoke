@@ -27,9 +27,12 @@ public class RunnerConfigurationFactory : IRunnerConfigurationFactory
     /// <remarks>
     ///     <para>
     ///         Runners are identified by file name. Invoke shell runners by their canonical
-    ///         names (<c>cmd.exe</c>, <c>pwsh</c>/<c>powershell</c>). A renamed shell binary is
-    ///         treated as an ordinary target and receives tokenized delivery; shell-specific
-    ///         composition and its validation do not apply.
+    ///         names (<c>cmd.exe</c>, <c>pwsh</c>/<c>powershell</c>). The file name is compared
+    ///         exactly, ignoring case and the extension: a path such as
+    ///         <c>C:\tools\pwsh-wrapper\sudo.exe</c> is not a PowerShell runner, and a renamed
+    ///         shell binary is treated as an ordinary target with tokenized delivery.
+    ///         Shell-specific composition and its validation do not apply to a runner the
+    ///         library does not identify as a shell.
     ///     </para>
     /// </remarks>
     [Pure]
@@ -82,10 +85,12 @@ public class RunnerConfigurationFactory : IRunnerConfigurationFactory
               Dash-prefixed targets get a "--" terminator first so option-parsing runners (POSIX/Windows sudo) don't
                 bind them as options; the terminator is conditional on a "-" prefix because positional program slots (runas) must not receive one.
         */
+        string runnerFileName = Path.GetFileNameWithoutExtension(
+            runnerProcessConfig.TargetFilePath.Trim());
+
         bool runnerIsPowerShell =
-            !string.IsNullOrEmpty(runnerProcessConfig.TargetFilePath)
-            && (runnerProcessConfig.TargetFilePath.Contains("pwsh", StringComparison.OrdinalIgnoreCase)
-                || runnerProcessConfig.TargetFilePath.Contains("powershell", StringComparison.OrdinalIgnoreCase));
+            runnerFileName.Equals("pwsh", StringComparison.OrdinalIgnoreCase)
+            || runnerFileName.Equals("powershell", StringComparison.OrdinalIgnoreCase);
 
         bool runnerIsCmd = !runnerIsPowerShell && CmdCompositionArgumentValidator.IsCmdRunner(runnerProcessConfig.TargetFilePath);
 

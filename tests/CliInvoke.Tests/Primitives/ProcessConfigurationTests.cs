@@ -87,4 +87,28 @@ public class ProcessConfigurationTests
 
         await Assert.That(ProcessConfiguration.Equals(left, right)).IsFalse();
     }
+
+    [Test]
+    public async Task GetHashCode_FlagsThatAffectEquality_AreHashed()
+    {
+        // These three flags participate in Equals, so configurations that differ only
+        // in one of them must also differ in their hash model.
+        ProcessConfiguration baseline = new() { TargetFilePath = "foo.exe" };
+
+        ProcessConfiguration shellExecution =
+            new() { TargetFilePath = "foo.exe", UseShellExecution = true };
+        ProcessConfiguration redirectedInput =
+            new() { TargetFilePath = "foo.exe", RedirectStandardInput = true };
+        ProcessConfiguration outputRedirection =
+            new() { TargetFilePath = "foo.exe", OutputRedirection = true };
+
+        await Assert.That(baseline.Equals(shellExecution)).IsFalse();
+        await Assert.That(baseline.GetHashCode()).IsNotEqualTo(shellExecution.GetHashCode());
+
+        await Assert.That(baseline.Equals(redirectedInput)).IsFalse();
+        await Assert.That(baseline.GetHashCode()).IsNotEqualTo(redirectedInput.GetHashCode());
+
+        await Assert.That(baseline.Equals(outputRedirection)).IsFalse();
+        await Assert.That(baseline.GetHashCode()).IsNotEqualTo(outputRedirection.GetHashCode());
+    }
 }

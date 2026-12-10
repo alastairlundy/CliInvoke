@@ -181,8 +181,9 @@ public static class CliRun
     /// <returns>
     /// A task representing the asynchronous operation. The result is a <see cref="BufferedProcessResult"/>
     /// object containing the full output of the process and execution details. When the operation is
-    /// cancelled mid-run, a normal result with <c>Canceled</c> set to <see langword="true"/> and empty
-    /// captured output is returned instead of throwing, because the applied graceful exit configuration
+    /// cancelled mid-run, a normal result with <c>Canceled</c> set to <see langword="true"/> and the
+    /// output that completed before cancellation is returned (a cancelled output drain leaves it
+    /// empty) instead of throwing, because the applied graceful exit configuration
     /// leaves <see cref="ProcessExitConfiguration.CancellationThrowsException"/> false; to receive an
     /// <see cref="OperationCanceledException"/> instead, use the
     /// <see cref="RunBufferedAsync(ProcessConfiguration, ProcessExitConfiguration?, CancellationToken)"/>
@@ -234,8 +235,9 @@ public static class CliRun
     /// <returns>
     /// A task representing the asynchronous operation. The result is a <see cref="BufferedProcessResult"/>
     /// object containing the full output of the process and execution details. When the operation is
-    /// cancelled mid-run, a normal result with <c>Canceled</c> set to <see langword="true"/> and empty
-    /// captured output is returned instead of throwing, because the applied graceful exit configuration
+    /// cancelled mid-run, a normal result with <c>Canceled</c> set to <see langword="true"/> and the
+    /// output that completed before cancellation is returned (a cancelled output drain leaves it
+    /// empty) instead of throwing, because the applied graceful exit configuration
     /// leaves <see cref="ProcessExitConfiguration.CancellationThrowsException"/> false; to receive an
     /// <see cref="OperationCanceledException"/> instead, use the
     /// <see cref="RunBufferedAsync(ProcessConfiguration, ProcessExitConfiguration?, CancellationToken)"/>
@@ -278,7 +280,8 @@ public static class CliRun
     /// <see cref="ProcessExitConfiguration.CancellationThrowsException"/> on
     /// <paramref name="exitConfiguration"/> is <see langword="false"/> (the default when no exit
     /// configuration is supplied), a normal result with <c>Canceled</c> set to
-    /// <see langword="true"/> and empty captured output is returned instead of throwing; set
+    /// <see langword="true"/> and the output that completed before cancellation is returned instead
+    /// of throwing; set
     /// <c>CancellationThrowsException</c> to <see langword="true"/> to receive an
     /// <see cref="OperationCanceledException"/> instead.
     /// </returns>

@@ -410,8 +410,8 @@ needs to be run through another process (e.g. PowerShell, CMD, or a
 custom runner such as sudo), how do we build a new configuration that
 does that?"*. The default implementation, `RunnerConfigurationFactory`,
 ships in the `CliInvoke` package and is registered by default by
-`AddCliInvoke`; custom implementations can be registered in DI for any
-other runner.
+`AddCliInvoke`; register a custom implementation before `AddCliInvoke`
+to replace the default.
 
 The invoker does **not** consult the runner factory on its own. There
 are two supported rewrite paths:
@@ -523,7 +523,7 @@ API reference is the canonical place to look up method signatures.
 | Concern | Public interface | Default implementation | Replace via |
 |---|---|---|---|
 | Path resolution | `IFilePathResolver` | `FilePathResolver` | `UseCustomFilePathResolver<T>(ServiceLifetime)` |
-| Runner wrapping | `IRunnerConfigurationFactory` | `RunnerConfigurationFactory` (CliInvoke package; registered by default by `AddCliInvoke`) | register a custom `IRunnerConfigurationFactory` in DI (replacing the default registration) |
+| Runner wrapping | `IRunnerConfigurationFactory` | `RunnerConfigurationFactory` (CliInvoke package; registered by default by `AddCliInvoke`) | register a custom `IRunnerConfigurationFactory` in DI before `AddCliInvoke` |
 | Result validation | `IProcessResultValidator<TProcessResult>` | `ProcessResultValidator<TProcessResult>` | `AddCustomResultValidators(...)` |
 
 The **core execution** layer, `IExternalProcess`, `ProcessInvoker`,

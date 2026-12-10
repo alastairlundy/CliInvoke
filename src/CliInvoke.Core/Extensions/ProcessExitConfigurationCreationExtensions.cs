@@ -44,6 +44,22 @@ public static class ProcessExitConfigurationCreationExtensions
         /// <param name="cancellationExitBehaviour">The behaviour to apply when the process is cancelled. Defaults to <see cref="ProcessExitBehaviour.GracefulExit"/>.</param>
         /// <param name="suppressExceptions">Indicates whether exceptions should be suppressed during the process exit. Defaults to false.</param>
         /// <returns>A configured <see cref="ProcessExitConfiguration"/> instance with the specified settings.</returns>
+        /// <remarks>
+        /// <paramref name="suppressExceptions" /> controls two settings at once. When it is
+        /// <see langword="false" />, unexpected-exit exceptions are allowed
+        /// (<see cref="ProcessExceptionBehaviour.AllowExceptionsIfUnexpected" />) and
+        /// <see cref="ProcessExitConfiguration.CancellationThrowsException" /> is set to
+        /// <see langword="true" />, so cancellation raises an
+        /// <see cref="OperationCanceledException" />. When it is
+        /// <see langword="true" />, unexpected-exit exceptions are suppressed and
+        /// <see cref="ProcessExitConfiguration.CancellationThrowsException" /> is
+        /// <see langword="false" />.
+        /// This differs from the constructor default, where
+        /// <see cref="ProcessExitConfiguration.CancellationThrowsException" /> is
+        /// <see langword="false" />. To allow unexpected-exit exceptions without throwing
+        /// on cancellation, use the <see cref="ProcessExitConfiguration" /> constructor
+        /// directly.
+        /// </remarks>
         public static ProcessExitConfiguration Create(ProcessTimeoutPolicy timeoutPolicy,
             ProcessExitBehaviour cancellationExitBehaviour = ProcessExitBehaviour.GracefulExit,
             bool suppressExceptions = false)
@@ -121,11 +137,16 @@ public static class ProcessExitConfigurationCreationExtensions
         /// preserving all other properties.
         /// </summary>
         /// <param name="config">The source configuration to copy from.</param>
-        /// <param name="cap">The maximum number of bytes to buffer for each of standard output and standard error, or <c>null</c> for unbounded.</param>
+        /// <param name="cap">The maximum number of bytes to buffer for each of standard output and standard error, or <c>null</c> for unbounded. A value of 0 yields empty captured text.</param>
         /// <returns>A new configuration instance with the updated buffer cap. An explicit <c>null</c>
         /// <paramref name="cap"/> clears any cap inherited from <paramref name="config"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="cap"/> is negative.</exception>
         public static ProcessExitConfiguration WithMaxBufferedOutputBytes(ProcessExitConfiguration config, long? cap)
         {
+            if (cap < 0)
+                throw new ArgumentOutOfRangeException(nameof(cap), cap,
+                    "Buffered output cap must not be negative.");
+
             return CopyWithDelta(config, maxBufferedOutputBytes: cap, replaceMaxBufferedOutputBytes: true);
         }
 

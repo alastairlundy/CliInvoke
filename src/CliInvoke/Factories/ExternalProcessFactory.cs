@@ -15,6 +15,13 @@ namespace CliInvoke.Factories;
 /// <summary>
 ///     Creates <see cref="ExternalProcess"/> instances from a <see cref="ProcessConfiguration"/>.
 /// </summary>
+/// <remarks>
+///     The factory passes <see cref="ProcessConfiguration.WorkingDirectoryPath"/> to the
+///     resolver as the base directory for the single-level fallback. PATH lookup still runs
+///     first. Custom resolvers that do not override
+///     <see cref="IFilePathResolver.ResolveFilePath(string, string?)"/> keep their existing
+///     behaviour through the interface's default implementation.
+/// </remarks>
 public class ExternalProcessFactory : IExternalProcessFactory
 {
     private readonly IFilePathResolver _filePathResolver;
@@ -63,7 +70,35 @@ public class ExternalProcessFactory : IExternalProcessFactory
     public IExternalProcess CreateExternalProcess(ProcessConfiguration configuration,
         ProcessExitConfiguration exitConfiguration)
     {
-        return new ExternalProcess(_filePathResolver,configuration,
-            exitConfiguration);
+        // The adapter passes the configured working directory to the resolver's fallback.
+        // A bare target name can then resolve from that directory.
+        IFilePathResolver resolver = new WorkingDirectoryFilePathResolver(
+            _filePathResolver, configuration.WorkingDirectoryPath);
+
+        return new ExternalProcess(resolver, configuration, exitConfiguration);
+    }
+
+    /// <summary>
+    ///     Adapts a resolver so the configuration's working directory is used as the base
+    ///     directory for the single-level directory fallback.
+    /// </summary>
+    private sealed class WorkingDirectoryFilePathResolver : IFilePathResolver
+    {
+        private readonly IFilePathResolver _inner;
+        private readonly string _baseDirectory;
+
+        public WorkingDirectoryFilePathResolver(IFilePathResolver inner, string baseDirectory)
+        {
+            _inner = inner;
+            _baseDirectory = baseDirectory;
+        }
+
+        /// <inheritdoc />
+        public FileInfo ResolveFilePath(string filePathToResolve)
+            => _inner.ResolveFilePath(filePathToResolve, _baseDirectory);
+
+        /// <inheritdoc />
+        public bool TryResolveFilePath(string filePathToResolve, out FileInfo? resolvedFilePath)
+            => _inner.TryResolveFilePath(filePathToResolve, out resolvedFilePath);
     }
 }

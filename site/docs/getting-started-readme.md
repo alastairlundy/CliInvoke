@@ -59,6 +59,11 @@ class Program
 }
 ```
 
+Every service registered by `AddCliInvoke` uses `TryAdd` semantics. Register
+your own implementation before calling `AddCliInvoke` and the container keeps
+yours. Calling `AddCliInvoke` again with a different `ServiceLifetime` does not
+replace the existing registrations.
+
 #### Manual Setup
 This example manually sets up ``IProcessInvoker``, ``IExternalProcessFactory``, and other dependencies as Singletons.
 

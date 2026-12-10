@@ -125,7 +125,25 @@ public class ProcessExitConfiguration : IEquatable<ProcessExitConfiguration>
     ///     error; the cap is applied independently to each stream. When <c>null</c>,
     ///     the output is unbounded. This property participates in equality comparisons.
     /// </summary>
-    public long? MaxBufferedOutputBytes { get; init; }
+    /// <remarks>
+    ///     A value of 0 yields empty captured text and sets the truncated flag. Negative values
+    ///     are rejected because they disable the cap in the buffered-capture path.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the assigned value is negative.</exception>
+    public long? MaxBufferedOutputBytes
+    {
+        get => _maxBufferedOutputBytes;
+        init
+        {
+            if (value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value,
+                    "Buffered output cap must not be negative.");
+
+            _maxBufferedOutputBytes = value;
+        }
+    }
+
+    private long? _maxBufferedOutputBytes;
 
     /// <summary>
     ///     Determines whether the specified <see cref="ProcessExitConfiguration" /> is equal to the

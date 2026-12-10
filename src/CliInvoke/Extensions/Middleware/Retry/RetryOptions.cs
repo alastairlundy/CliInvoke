@@ -15,35 +15,44 @@ namespace CliInvoke.Extensions.Middleware.Retry;
 /// <remarks>
 ///     <para>
 ///         Register an instance of this type in the dependency injection container to customise retry
-///         behaviour. When no instance is registered, <see cref="Default"/> is used.
+///         behaviour. When no instance is registered, <see cref="Default"/> is used. Each access to
+///         <see cref="Default"/> returns a new instance with the documented defaults, and those
+///         defaults cannot be mutated. Construct an instance to customise the values.
 ///     </para>
 ///     <para>
-///         Standard input is replayed from the beginning on each retry attempt; the configured standard
-///         input stream must be seekable (or <c>null</c>), otherwise a retry attempt throws
-///         <see cref="InvalidOperationException"/>.
+///         Standard input replay: a seekable input stream is read from its current position on the
+///         first attempt and rewound to position 0 on each retry. The caller's original position
+///         is restored when the retry loop ends. A non-seekable stream is not rewound or restored,
+///         and a retry with such a stream throws <see cref="InvalidOperationException"/>. A
+///         <c>null</c> source has nothing to replay.
 ///     </para>
 /// </remarks>
 public sealed class RetryOptions
 {
     /// <summary>
-    ///     Gets the default options instance (MaxAttempts = 3, BaseDelay = 100 ms, Strategy = Exponential).
+    ///     Gets a new options instance with the default values: MaxAttempts = 3,
+    ///     BaseDelay = 100 ms, and Strategy = Exponential.
     /// </summary>
-    public static RetryOptions Default { get; } = new();
+    /// <remarks>
+    ///     Each access returns a fresh instance, so the defaults cannot be mutated. Construct this
+    ///     type with an object initializer to use different values.
+    /// </remarks>
+    public static RetryOptions Default => new();
 
     /// <summary>
-    ///     Gets or sets the maximum number of invocation attempts, including the initial attempt.
+    ///     Gets the maximum number of invocation attempts, including the initial attempt.
     /// </summary>
     /// <remarks>Must be at least 1. Values below 1 are rejected by <see cref="RetryMiddleware"/>.</remarks>
-    public int MaxAttempts { get; set; } = 3;
+    public int MaxAttempts { get; init; } = 3;
 
     /// <summary>
-    ///     Gets or sets the base delay applied between retry attempts.
+    ///     Gets the base delay applied between retry attempts.
     /// </summary>
     /// <remarks>Must be non-negative. Negative values are rejected by <see cref="RetryMiddleware"/>.</remarks>
-    public TimeSpan BaseDelay { get; set; } = TimeSpan.FromMilliseconds(100);
+    public TimeSpan BaseDelay { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    ///     Gets or sets the backoff strategy used between retry attempts.
+    ///     Gets the backoff strategy used between retry attempts.
     /// </summary>
-    public RetryBackoffStrategy Strategy { get; set; } = RetryBackoffStrategy.Exponential;
+    public RetryBackoffStrategy Strategy { get; init; } = RetryBackoffStrategy.Exponential;
 }

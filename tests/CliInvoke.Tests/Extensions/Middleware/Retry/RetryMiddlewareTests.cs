@@ -7,6 +7,7 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
 */
 
+using CliInvoke.Core.Exceptions;
 using CliInvoke.Core.Factories;
 using CliInvoke.Core.Middleware;
 using CliInvoke.Core.Processes;
@@ -21,11 +22,11 @@ namespace CliInvoke.Tests.Extensions.Middleware.Retry;
 /// </summary>
 public class RetryMiddlewareTests
 {
-    private static InvocationContext CreateContext()
+    private static InvocationContext CreateContext(CancellationToken cancellationToken = default)
     {
         ProcessConfiguration config = new ProcessConfiguration("cmd.exe", "/C echo hi");
         return new InvocationContext(config, ProcessExitConfiguration.CreateGraceful(), InvocationMode.Buffered,
-            CancellationToken.None);
+            cancellationToken);
     }
 
     private static IRetryClassifier AlwaysRetry()
@@ -174,6 +175,115 @@ public class RetryMiddlewareTests
         await middleware.InvokeAsync(ctx, next).ConfigureAwait(true);
 
         await Assert.That(attempts).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task InvokeAsync_BackoffCancellation_ThrowsNormalizedCliInvokeCanceledException()
+    {
+        using CancellationTokenSource cts = new();
+        RetryOptions options = new RetryOptions
+        {
+            MaxAttempts = 3,
+            BaseDelay = TimeSpan.FromMilliseconds(1),
+            Strategy = RetryBackoffStrategy.Fixed,
+        };
+        RetryMiddleware middleware = new RetryMiddleware(AlwaysRetry(), options);
+        InvocationContext ctx = CreateContext(cts.Token);
+
+        int attempts = 0;
+        Func<InvocationContext, Task> next = c =>
+        {
+            attempts++;
+            c.Result = MakeResult();
+            cts.Cancel();
+            return Task.CompletedTask;
+        };
+
+        CliInvokeCanceledException? thrown = null;
+        try
+        {
+            await middleware.InvokeAsync(ctx, next).ConfigureAwait(true);
+        }
+        catch (CliInvokeCanceledException exception)
+        {
+            thrown = exception;
+        }
+
+        // A cancellation raised by the backoff wait is normalized like process cancellation, keeps
+        // the original exception and token, and does not lead to another attempt.
+        await Assert.That(thrown).IsNotNull();
+        await Assert.That(thrown!.InnerException is OperationCanceledException).IsTrue();
+        await Assert.That(thrown.CancellationToken).IsEqualTo(cts.Token);
+        await Assert.That(attempts).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task InvokeAsync_DownstreamSkipsResultOnRetry_LeavesPreviousResultInPlace()
+    {
+        RetryOptions options = new RetryOptions
+        {
+            MaxAttempts = 2,
+            BaseDelay = TimeSpan.FromMilliseconds(1),
+            Strategy = RetryBackoffStrategy.Fixed,
+        };
+        RetryMiddleware middleware = new RetryMiddleware(AlwaysRetry(), options);
+        InvocationContext ctx = CreateContext();
+        ProcessResult firstResult = MakeResult();
+
+        int attempts = 0;
+        Func<InvocationContext, Task> next = c =>
+        {
+            attempts++;
+            if (attempts == 1)
+                c.Result = firstResult;
+
+            return Task.CompletedTask;
+        };
+
+        await middleware.InvokeAsync(ctx, next).ConfigureAwait(true);
+
+        await Assert.That(attempts).IsEqualTo(2);
+        await Assert.That(ReferenceEquals(ctx.Result, firstResult)).IsTrue();
+    }
+
+    [Test]
+    public async Task InvokeAsync_MiddlewareItems_PersistAcrossAttempts()
+    {
+        RetryOptions options = new RetryOptions
+        {
+            MaxAttempts = 2,
+            BaseDelay = TimeSpan.FromMilliseconds(1),
+            Strategy = RetryBackoffStrategy.Fixed,
+        };
+        RetryMiddleware middleware = new RetryMiddleware(AlwaysRetry(), options);
+        InvocationContext ctx = CreateContext();
+        ctx.Middleware = new MiddlewareContext(_ => Task.CompletedTask, CancellationToken.None);
+
+        int attempts = 0;
+        Func<InvocationContext, Task> next = c =>
+        {
+            attempts++;
+            c.Middleware!.Items.Set("attempts", attempts);
+            c.Result = MakeResult();
+            return Task.CompletedTask;
+        };
+
+        await middleware.InvokeAsync(ctx, next).ConfigureAwait(true);
+
+        await Assert.That(attempts).IsEqualTo(2);
+        await Assert.That(ctx.Middleware!.Items.Get<int>("attempts")).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Default_ReturnsFreshInstanceWithDocumentedDefaults()
+    {
+        RetryOptions first = RetryOptions.Default;
+        RetryOptions second = RetryOptions.Default;
+
+        await Assert.That(ReferenceEquals(first, second)).IsFalse();
+        await Assert.That(first.MaxAttempts).IsEqualTo(3);
+        await Assert.That(first.BaseDelay).IsEqualTo(TimeSpan.FromMilliseconds(100));
+        await Assert.That(first.Strategy).IsEqualTo(RetryBackoffStrategy.Exponential);
     }
 
     [Test]

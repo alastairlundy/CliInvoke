@@ -7,14 +7,21 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
 */
 
+using System.Linq;
+using System.Runtime.Versioning;
+
+using CliInvoke.Core.Factories;
 using CliInvoke.Core.Validation;
 using CliInvoke.Extensions;
 using CliInvoke.Extensions.Middleware.Logging;
 using CliInvoke.Extensions.Middleware.Validation;
 using CliInvoke.Specializations;
 using CliInvoke.Validation;
+using CliInvoke.Tests.Helpers;
+using CliInvoke.Tests.Middleware.Integration;
+
 using Microsoft.Extensions.DependencyInjection;
-using System.Runtime.Versioning;
+using Microsoft.Extensions.Logging;
 
 namespace CliInvoke.Tests.Extensions.DependencyInjection;
 
@@ -45,6 +52,38 @@ public class DependencyInjectionExtensionsTests
 
         await Assert.That(invoker).IsNotNull();
         await Assert.That(invoker).IsTypeOf<ProcessInvoker>();
+    }
+
+    [Test]
+    public async Task AddCliInvoke_ConsumerRegistrationBeforeCall_Wins()
+    {
+        CountingExternalProcessFactory factory = new();
+
+        IServiceCollection services = new ServiceCollection();
+        services.AddSingleton<IExternalProcessFactory>(factory);
+        services.AddCliInvoke();
+        IServiceProvider provider = services.BuildServiceProvider();
+
+        using IServiceScope scope = provider.CreateScope();
+        IExternalProcessFactory? resolved =
+            scope.ServiceProvider.GetService<IExternalProcessFactory>();
+
+        await Assert.That(resolved).IsSameReferenceAs(factory);
+    }
+
+    [Test]
+    public async Task AddCliInvoke_CalledTwiceWithDifferentLifetimes_KeepsFirstRegistration()
+    {
+        IServiceCollection services = new ServiceCollection();
+        services.AddCliInvoke(ServiceLifetime.Singleton);
+        services.AddCliInvoke(ServiceLifetime.Scoped);
+        IServiceProvider provider = services.BuildServiceProvider();
+
+        IProcessInvoker rootInvoker = provider.GetRequiredService<IProcessInvoker>();
+        using IServiceScope scope = provider.CreateScope();
+        IProcessInvoker scopedInvoker = scope.ServiceProvider.GetRequiredService<IProcessInvoker>();
+
+        await Assert.That(rootInvoker).IsSameReferenceAs(scopedInvoker);
     }
 
     [Test]
@@ -218,6 +257,32 @@ public class DependencyInjectionExtensionsTests
 
         await Assert.That(invoker).IsNotNull();
         await Assert.That(invoker).IsTypeOf<ProcessInvoker>();
+    }
+
+    [Test]
+    public async Task AddCliInvoke_ResolvesRedactorRegisteredInContainer()
+    {
+        CapturingLogger<LoggingMiddleware> logger = new();
+
+        IServiceCollection services = new ServiceCollection();
+        services.AddSingleton<ILogger<LoggingMiddleware>>(logger);
+        services.AddSingleton<Func<string?, string>>(_ => _ => "REDACTED");
+        services.AddCliInvoke(builder => builder.UseLogging());
+
+        IServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+        IProcessInvoker invoker = scope.ServiceProvider.GetRequiredService<IProcessInvoker>();
+
+        (string filePath, string arguments) = ResolveEchoCommand();
+        ProcessConfiguration config = new(filePath, "--password hunter2");
+
+        BufferedProcessResult result = await invoker.ExecuteBufferedAsync(
+            config, ProcessExitConfiguration.CreateGraceful()).ConfigureAwait(true);
+
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(logger.Entries.Any(e =>
+            e.Level == LogLevel.Information && e.Message.Contains("REDACTED"))).IsTrue();
+        await Assert.That(logger.Entries.Any(e => e.Message.Contains("hunter2"))).IsFalse();
     }
 
     [Test]

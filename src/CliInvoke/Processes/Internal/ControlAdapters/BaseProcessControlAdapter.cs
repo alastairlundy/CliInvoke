@@ -90,10 +90,43 @@ internal abstract class BaseProcessControlAdapter
     /// </summary>
     internal virtual PosixSignal? MapNativeSignalNumber(int signalNumber) => null;
 
+    /// <summary>
+    ///     Builds and assigns the <see cref="ProcessStartInfo"/> for a child from the
+    ///     configuration. Tokenized arguments are delivered through
+    ///     <see cref="ProcessStartInfo.ArgumentList"/> and the raw string through
+    ///     <see cref="ProcessStartInfo.Arguments"/>.
+    /// </summary>
+    /// <param name="process">The wrapper whose start info is replaced.</param>
+    /// <param name="processConfiguration">The configuration to translate.</param>
+    /// <exception cref="ArgumentException">
+    ///     A tokenized argument for a cmd.exe or batch target contains a character cmd.exe
+    ///     parses itself.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     <see cref="ProcessConfiguration.UseShellExecution"/> is set with a non-empty
+    ///     <see cref="ProcessConfiguration.ArgumentList"/> and no
+    ///     <see cref="ProcessConfiguration.Arguments"/> value. The runtime ignores
+    ///     <see cref="ProcessStartInfo.ArgumentList"/> under shell execution and would start
+    ///     the shell with no command.
+    /// </exception>
     internal virtual void ApplyConfiguration(ProcessWrapper process, ProcessConfiguration processConfiguration)
     {
         ArgumentException.ThrowIfNullOrEmpty(processConfiguration.TargetFilePath,
             nameof(processConfiguration));
+
+        // The runtime builds a shell-executed command line from Arguments alone. A tokenized
+        // shell-wrapping command would launch an empty shell, and re-serialising the list would
+        // reintroduce the quoting hazards the list form exists to avoid. Refuse the shape.
+        if (processConfiguration.UseShellExecution
+            && processConfiguration.ArgumentList.Count > 0
+            && string.IsNullOrEmpty(processConfiguration.Arguments))
+        {
+            throw new InvalidOperationException(
+                "UseShellExecute ignores ProcessStartInfo.ArgumentList, so this invocation " +
+                "would run the shell with no command; pass the command as Arguments when " +
+                "UseShellExecution is set, or leave UseShellExecution false to deliver " +
+                "the ArgumentList verbatim.");
+        }
 
         // Tokenized argument lists are checked before a child is started when the target parses its own command line.
         // The raw preformatted Arguments string is left to the caller, who owns its quoting and composition.

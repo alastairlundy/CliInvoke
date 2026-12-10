@@ -38,11 +38,21 @@ public interface IExternalProcess : IDisposable
     /// <summary>
     ///     Represents an event that occurs when the external process starts.
     /// </summary>
+    /// <remarks>
+    ///     An exception thrown by a subscriber terminates the already-started child before it
+    ///     propagates out of <see cref="Start"/> or <see cref="StartAsync(CancellationToken)"/>,
+    ///     so a failed subscription cannot orphan the process.
+    /// </remarks>
     event EventHandler Started;
 
     /// <summary>
     ///     Represents an event that occurs when the external process exits.
     /// </summary>
+    /// <remarks>
+    ///     Exceptions thrown by subscribers are absorbed. The event is raised from a thread-pool
+    ///     callback with no caller to observe the fault, and an escaping exception can terminate
+    ///     the host.
+    /// </remarks>
     event EventHandler Exited;
 
     /// <summary>
@@ -50,6 +60,9 @@ public interface IExternalProcess : IDisposable
     ///     Stdin piping is not performed by this method.
     /// </summary>
     /// <returns>The process ID of the started process.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     int Start();
 
     /// <summary>
@@ -67,6 +80,15 @@ public interface IExternalProcess : IDisposable
     ///     via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> or
     ///     <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>.
     /// </returns>
+    /// <remarks>
+    ///     Standard input is piped at most once per process. A later
+    ///     <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/> call does
+    ///     not pipe it again. Calling <see cref="Start"/> instead leaves the copy to that
+    ///     capture method.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     Task StartAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -85,6 +107,15 @@ public interface IExternalProcess : IDisposable
     ///     result separately via <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/>
     ///     or <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>.
     /// </returns>
+    /// <remarks>
+    ///     Standard input is piped at most once per process. A later
+    ///     <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/> call does
+    ///     not pipe it again. Calling <see cref="Start"/> instead leaves the copy to that
+    ///     capture method.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     Task StartAsync(ProcessConfiguration configuration, CancellationToken cancellationToken);
 
     /// <summary>
@@ -117,9 +148,14 @@ public interface IExternalProcess : IDisposable
     
     /// <summary>
     ///     Asynchronously feeds the configured standard input to the child when redirection
-    ///     is enabled, captures output, and waits for the external process to exit or a
-    ///     specified timeout period to elapse.
+    ///     is enabled and no start method already piped it, captures output, and waits for
+    ///     the external process to exit or a specified timeout period to elapse.
     /// </summary>
+    /// <remarks>
+    ///     Standard input is piped at most once per process. When a
+    ///     <see cref="StartAsync(CancellationToken)"/> overload already piped it, this method
+    ///     skips the copy. <see cref="Start"/> does not pipe, so this method pipes after it.
+    /// </remarks>
     /// <param name="cancellationToken">
     ///     A cancellation token that can be used by other objects or threads
     ///     to receive notice of cancellation.
@@ -138,8 +174,9 @@ public interface IExternalProcess : IDisposable
     ///     <see cref="ProcessExitConfiguration.CancellationThrowsException"/> is
     ///     <see langword="false"/> (the default), the method returns a normal
     ///     <see cref="BufferedProcessResult"/> with <c>Canceled</c> set to
-    ///     <see langword="true"/> and empty captured standard output and standard error
-    ///     instead of throwing; an <see cref="OperationCanceledException"/> is thrown only
+    ///     <see langword="true"/> and the output that completed before cancellation,
+    ///     instead of throwing. When the output drain itself was cancelled, the captured
+    ///     output is empty. An <see cref="OperationCanceledException"/> is thrown only
     ///     when <see cref="ProcessExitConfiguration.CancellationThrowsException"/> is
     ///     <see langword="true"/> or when a genuine stream failure occurs.
     /// </returns>
@@ -149,7 +186,13 @@ public interface IExternalProcess : IDisposable
         long? maxStandardErrorBytes = null);
 
     /// <summary>
-    ///     Terminates the associated external process.
+    ///     Requests forceful termination of the associated external process and returns promptly
+    ///     without waiting for the child to exit. Callers that need to observe termination should
+    ///     use <see cref="WaitForExitOrTimeoutAsync(CancellationToken)"/> or
+    ///     <see cref="CaptureBufferedResultAsync(CancellationToken, long?, long?)"/>.
     /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the instance has been disposed.
+    /// </exception>
     Task Kill();
 }

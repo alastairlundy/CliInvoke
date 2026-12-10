@@ -37,6 +37,32 @@ public class ProcessTimeoutPolicyTests
     }
 
     [Test]
+    public async Task Add_TimeoutThreshold_ShouldRejectTimeSpanMaxValue()
+    {
+        await Assert.That(() => ProcessTimeoutPolicy.FromTimeSpan(TimeSpan.MaxValue))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task Constructor_TimeoutThreshold_ShouldRejectValueAboveUpperBound()
+    {
+        TimeSpan threshold = TimeSpan.FromMilliseconds((double)int.MaxValue + 1);
+
+        await Assert.That(() => new ProcessTimeoutPolicy(threshold, enabled: true))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task Constructor_TimeoutThreshold_AcceptsUpperBound()
+    {
+        TimeSpan threshold = TimeSpan.FromMilliseconds(int.MaxValue);
+
+        ProcessTimeoutPolicy policy = new(threshold, enabled: true);
+
+        await Assert.That(policy.TimeoutThreshold).IsEqualTo(threshold);
+    }
+
+    [Test]
     public async Task FullyConfigured_ShouldEqualPolicy()
     {
         // Arrange

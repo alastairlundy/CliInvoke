@@ -168,7 +168,8 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
     ///     and <see cref="Arguments"/> is then ignored. Any supplied list is captured as
     ///     a snapshot; later mutations to the caller's original collection are not
     ///     reflected. A null list or a null entry is rejected with an
-    ///     <see cref="ArgumentNullException"/>; empty-string entries are preserved.
+    ///     <see cref="ArgumentNullException"/>; empty-string entries are preserved
+    ///     regardless of list length.
     /// </remarks>
     public IReadOnlyList<string> ArgumentList
     {
@@ -176,9 +177,6 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-
-            if (value.Count == 1) 
-                ArgumentException.ThrowIfNullOrEmpty(value[0], nameof(value));
 
             foreach (string argument in value)
                 ArgumentNullException.ThrowIfNull(argument, nameof(value));
@@ -435,6 +433,9 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
         hashCode.Add(Credential);
         hashCode.Add(RequiresAdministrator);
         hashCode.Add(WindowCreation);
+        hashCode.Add(UseShellExecution);
+        hashCode.Add(RedirectStandardInput);
+        hashCode.Add(OutputRedirection);
 
         hashCode.Add(StandardInput?.BaseStream);
         hashCode.Add(ResourcePolicy);

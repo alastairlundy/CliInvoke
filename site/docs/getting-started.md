@@ -70,6 +70,11 @@ You can also configure the middleware pipeline when registering:
 services.AddCliInvoke(builder => builder.UseMiddleware<LoggingMiddleware>());
 ```
 
+Every service registered by `AddCliInvoke` uses `TryAdd` semantics. Register
+your own implementation before calling `AddCliInvoke` and the container keeps
+yours. Calling `AddCliInvoke` again with a different `ServiceLifetime` does not
+replace the existing registrations.
+
 > If you use the [CliInvoke.Specializations](https://www.nuget.org/packages/CliInvoke.Specializations) package's `UsePowerShell()`/`UseCmd()` middleware, also call `AddCliInvokeSpecializations()` (namespace `CliInvoke.Specializations`, add `using CliInvoke.Specializations;`) with the same `ServiceLifetime` so those middleware types resolve from the container.
 
 #### Manual Setup

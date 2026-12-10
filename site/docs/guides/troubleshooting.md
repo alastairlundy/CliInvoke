@@ -325,10 +325,14 @@ the same bytes read with the wrong character table.
 4. **Fixing only one stream.** stdout, stderr, and stdin each carry their
    own encoding. Setting `StandardOutputEncoding` alone leaves stderr
    decoding as UTF-8.
-5. **Writing stdin in a different encoding than the child reads.** The
-   `StreamWriter` you assign to `StandardInput` carries its own
-   `Encoding`, and that is what puts bytes on the pipe. Keep it aligned
-   with `StandardInputEncoding` and with what the child expects.
+5. **Writing stdin in a different encoding than the child reads.** CliInvoke
+   copies bytes from the `BaseStream` of the `StreamWriter` you assign to
+   `StandardInput`, starting at its current position. The writer's `Encoding`
+   applies only when you write text through that writer and call `Flush()`
+   before invoking. Rewind the underlying stream afterwards so the copy starts
+   at the first byte. Keep the written bytes aligned with
+   `StandardInputEncoding` and with what the child expects. See
+   [Stdin Piping](./stdin-piping.md) for the copy and close behaviour.
 
 ### Fix
 

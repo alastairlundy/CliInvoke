@@ -154,12 +154,27 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
     }
     
     /// <summary>
-    ///     Sets the process arguments to the Process Configuration builder.
+    ///     Sets the process arguments as a pre-tokenised list: each entry in
+    ///     <paramref name="arguments"/> becomes one entry in
+    ///     <see cref="ProcessConfiguration.ArgumentList"/>, delivered verbatim to the
+    ///     target. Empty-string entries are preserved and a non-empty argument list takes
+    ///     precedence over <see cref="ProcessConfiguration.Arguments"/>, which is left empty.
+    ///     Use <see cref="SetArguments(string)"/> for raw command-line text and
+    ///     <see cref="ConfigureArguments(Action{ArgumentsSpec})"/> for escaping into a single
+    ///     arguments string.
     /// </summary>
-    /// <param name="arguments">The process arguments to be added or updated.</param>
-    /// <param name="escapeArguments">Whether the arguments should be escaped.</param>
+    /// <param name="arguments">
+    ///     The individual arguments to pass to the executable. A null list or a null entry
+    ///     is rejected.
+    /// </param>
+    /// <param name="escapeArguments">
+    ///     Retained for source compatibility; ignored because the entries are captured
+    ///     verbatim as an argument list and escaping does not apply to individual entries.
+    /// </param>
     /// <returns>A reference to this builder with the added arguments, allowing method chaining.</returns>
-    /// <exception cref="ArgumentNullException">Thrown if <paramref name="arguments" /> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown if <paramref name="arguments" /> or any of its entries is null.
+    /// </exception>
     public IProcessConfigurationBuilder SetArguments(
         IEnumerable<string> arguments,
         bool escapeArguments = true)
@@ -169,12 +184,12 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
         _argumentsSpec.Clear();
 
         List<string> argumentsList = [.. arguments];
-        
-        if (argumentsList.Count == 0)
-            return this;
 
-        _argumentsSpec.AddEnumerable(argumentsList, escape: escapeArguments);
-        
+        foreach (string argument in argumentsList)
+            ArgumentNullException.ThrowIfNull(argument, nameof(arguments));
+
+        SetArgumentList(argumentsList);
+
         return this;
     }
 

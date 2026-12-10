@@ -194,6 +194,14 @@ simple constructors cannot express:
   `InvalidOperationException`, because `System.Diagnostics.Process`
   cannot honour both at once.
 
+Shell execution has a separate check when the process is created.
+`System.Diagnostics.Process` ignores `ArgumentList` when
+`UseShellExecute` is true. A configuration with `UseShellExecution`
+set, a non-empty `ArgumentList`, and an empty `Arguments` throws
+`InvalidOperationException` instead of starting a shell with no
+command. Pass the command as `Arguments` with shell execution, or
+leave `UseShellExecution` false to deliver the argument list verbatim.
+
 ```csharp
 using CliInvoke.Builders;
 
@@ -289,6 +297,11 @@ using CliInvoke.Extensions.Middleware.Logging;
 
 services.AddCliInvoke(builder => builder.UseLogging());
 ```
+
+Every CliInvoke service uses a `TryAdd` registration. Register your own
+implementation before calling `AddCliInvoke` and the container keeps yours.
+Calling `AddCliInvoke` again with a different `ServiceLifetime` does not
+replace the existing registrations.
 
 > If you use the [CliInvoke.Specializations](https://www.nuget.org/packages/CliInvoke.Specializations)
 > package's `UsePowerShell()`/`UseCmd()` middleware, also call

@@ -109,7 +109,6 @@ public class GracefulCancellationTests
         await cts.CancelAsync().ConfigureAwait(true); // Pre-cancel the token
 
         ShellDetector detector = new ShellDetector(
-            new ProcessInvoker(new ExternalProcessFactory()),
             new FilePathResolver());
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>

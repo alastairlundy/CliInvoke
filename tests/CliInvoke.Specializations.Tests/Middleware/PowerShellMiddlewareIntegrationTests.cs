@@ -136,6 +136,17 @@ public class PowerShellMiddlewareIntegrationTests
     }
 
     [Test]
+    public async Task ShellMiddlewareOptions_Default_ReturnsIndependentInstances()
+    {
+        ShellMiddlewareOptions first = ShellMiddlewareOptions.Default;
+        ShellMiddlewareOptions second = ShellMiddlewareOptions.Default;
+
+        await Assert.That(ReferenceEquals(first, second)).IsFalse();
+        await Assert.That(first.WindowCreation).IsFalse();
+        await Assert.That(first.UseShellExecution).IsFalse();
+    }
+
+    [Test]
     public async Task ShellMiddlewareOptions_CanCustomiseProperties()
     {
         ShellMiddlewareOptions options = new ShellMiddlewareOptions

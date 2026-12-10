@@ -60,16 +60,16 @@ public class ShellMiddlewareWrappingTests
         if (options is not null)
             services.AddSingleton(options);
 
-        services.AddCliInvokeSpecializations();
-        services.AddCliInvoke(configure);
-
-        // Registered after AddCliInvoke so these consumer registrations win over its defaults
-        // (the last registration for a service type is the one the container resolves).
+        // AddCliInvoke uses TryAdd for every service, so consumer registrations must come
+        // before it to take precedence over the library defaults.
         CountingExternalProcessFactory factory = new CountingExternalProcessFactory();
         services.AddSingleton<IExternalProcessFactory>(factory);
 
         if (shellDetector is not null)
             services.AddSingleton(shellDetector);
+
+        services.AddCliInvokeSpecializations();
+        services.AddCliInvoke(configure);
 
         IServiceProvider provider = services.BuildServiceProvider();
 

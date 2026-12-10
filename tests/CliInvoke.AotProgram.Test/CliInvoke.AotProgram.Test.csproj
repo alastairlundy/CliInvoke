@@ -22,6 +22,8 @@
     <!-- Add host package so IHost/Host APIs are available -->
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Hosting"/>
+        <!-- Direct reference overrides the vulnerable transitive System.Text.Json 11.0.0 (CVE-2026-128145). -->
+        <PackageReference Include="System.Text.Json"/>
         <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
     </ItemGroup>
 </Project>

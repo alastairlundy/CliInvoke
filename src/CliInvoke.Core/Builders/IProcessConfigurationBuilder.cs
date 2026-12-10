@@ -23,10 +23,21 @@ namespace CliInvoke.Core.Builders;
 public interface IProcessConfigurationBuilder
 {
     /// <summary>
-    ///     Sets the arguments to pass to the executable.
+    ///     Sets the arguments to pass to the executable as a pre-tokenised argument list: each
+    ///     entry becomes one <see cref="ProcessConfiguration.ArgumentList"/> entry, delivered
+    ///     verbatim to the target. Empty-string entries are preserved, and a non-empty argument
+    ///     list takes precedence over <see cref="ProcessConfiguration.Arguments"/>. Use
+    ///     <see cref="SetArguments(string)"/> for raw command-line text and
+    ///     <see cref="ConfigureArguments(Action{ArgumentsSpec})"/> for escaping.
     /// </summary>
-    /// <param name="arguments">The arguments to pass to the executable.</param>
-    /// <param name="escapeArguments">Whether to escape the arguments if escape characters are detected.</param>
+    /// <param name="arguments">
+    ///     The individual arguments to pass to the executable. A null list or a null entry is
+    ///     rejected with an <see cref="ArgumentNullException"/>.
+    /// </param>
+    /// <param name="escapeArguments">
+    ///     Retained for source compatibility; ignored when the entries are captured as an
+    ///     argument list (no escaping is applied to verbatim entries).
+    /// </param>
     /// <returns>The new IProcessConfigurationBuilder object with the specified arguments.</returns>
     IProcessConfigurationBuilder SetArguments(IEnumerable<string> arguments, bool escapeArguments = true);
 
@@ -34,7 +45,8 @@ public interface IProcessConfigurationBuilder
     ///     Sets the arguments to pass to the executable from a single raw command-line string.
     ///     The input is treated as ready-to-use command-line text and is stored verbatim, without
     ///     any additional quoting or escaping. Use <see cref="SetArguments(IEnumerable{string}, bool)"/>
-    ///     when passing individual argument tokens that should be escaped.
+    ///     to pass individual argument tokens verbatim, and
+    ///     <see cref="ConfigureArguments(Action{ArgumentsSpec})"/> when escaping is required.
     /// </summary>
     /// <param name="arguments">The raw command-line text to pass to the executable.</param>
     /// <returns>The new IProcessConfigurationBuilder object with the specified arguments.</returns>

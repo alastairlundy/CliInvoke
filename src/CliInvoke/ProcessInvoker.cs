@@ -38,11 +38,17 @@ public class ProcessInvoker : IProcessInvoker
     ///     to inject framework-level services (such as a logger)
     ///     that middleware can read from <see cref="InvocationContext.Middleware"/>.
     /// </param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown if <paramref name="externalProcessFactory" /> or
+    ///     <paramref name="middlewareSequence" /> is <see langword="null" />, or if
+    ///     <paramref name="middlewareSequence" /> contains a <see langword="null" /> entry.
+    /// </exception>
     public ProcessInvoker(
         IExternalProcessFactory externalProcessFactory,
         IEnumerable<IProcessMiddleware> middlewareSequence,
         MiddlewareItems? sharedItems)
     {
+        ArgumentNullException.ThrowIfNull(externalProcessFactory);
         ArgumentNullException.ThrowIfNull(middlewareSequence);
 
         IReadOnlyList<IProcessMiddleware> materialized = [.. middlewareSequence];
