@@ -6,6 +6,39 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 > For releases prior to 2.0, see [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
+## [3.2.1] - Unreleased
+
+### Added
+- `IFilePathResolver.ResolveFilePath(string, string?)` accepts an explicit base directory for the single-level, non-recursive fallback. The default interface implementation ignores the base directory and delegates to `ResolveFilePath(string)`. Existing resolvers keep their behavior. `FilePathResolver` and `CachingFilePathResolver` implement the overload, and `ExternalProcessFactory` passes `ProcessConfiguration.WorkingDirectoryPath` through it so a target name with no directory component resolves from the configured working directory. PATH lookup still runs first.
+- `UseLogging(Func<string?, string>?)` accepts a caller-supplied redactor. `AddCliInvoke` also resolves an optional `Func<string?, string>` from the container and passes it to `LoggingMiddleware`, so a central redactor such as Microsoft's `Microsoft.Extensions.Compliance.Redaction` can be registered in DI.
+
+### Changed
+- `ProcessConfiguration.GetHashCode` now includes `UseShellExecution`, `RedirectStandardInput`, and `OutputRedirection`, matching the fields already used by `Equals`. Configurations differing only in these flags could previously share a hash bucket.
+- `ProcessConfiguration.ArgumentList` accepts a single empty-string entry. A one-element list containing `""` previously threw `ArgumentException`; entries are still checked for `null`.
+- `OutputTruncationMiddleware` writes the smaller of an existing `MaxBufferedOutputBytes` cap and `TruncationOptions.MaxBytes` instead of overwriting a cap already set on the invocation.
+- `CachingFilePathResolver` keys cache entries on the target, PATH, the current working directory, and an explicit base directory. Changing any of those inputs produces a new key, while each hit still verifies the cached path with `File.Exists`.
+- `CachingFilePathResolverOptions.Default` and `ShellMiddlewareOptions.Default` return a fresh instance on each access instead of a shared mutable instance. Callers set `ShellMiddlewareOptions.WindowCreation` and `UseShellExecution` in an object initializer because both properties are `init`-only.
+- `LoggingMiddleware` logs `ArgumentList` when it is populated, matching what the process receives; the `Arguments` string is used only when the list is empty. Captured stdout and stderr lines are split on both CR and LF, so children using a line separator other than the host's still log each line.
+- `RunnerConfigurationFactory` identifies shell runners by exact file name with the extension removed, compared case-insensitively. A substring match previously made a directory named `pwsh-wrapper` or a file named `pwsh-wrapper.exe` look like a PowerShell runner.
+- Updated Microsoft.Extensions.DependencyInjection.Abstractions, Microsoft.Extensions.Logging.Abstractions, and Microsoft.Extensions.Caching.Memory from 11.0.0 to 11.0.1; Meziantou.Analyzer from 3.0.341 to 3.0.346 in src and 3.0.344 in tests; TUnit from 1.87.12 to 1.90.4; and added System.Text.Json 11.0.1 to the test packages. The examples use CliInvoke 3.2.0, System.CommandLine 3.0.1, and Microsoft.Extensions.DependencyInjection 11.0.1.
+
+### Fixed
+- `ExternalProcess.Start`, both `StartAsync` overloads, `SuspendProcess`, `ResumeProcess`, and `Kill` throw `ObjectDisposedException` after disposal instead of acting on a disposed wrapper.
+- A `Started` subscriber that throws now terminates the child it just started before the exception propagates, so a failed subscriber cannot leave a process running without a handle to stop it. Exceptions from `Exited` subscribers are absorbed because the event fires on a thread-pool callback where an escaping exception could terminate the host.
+- `ProcessWrapper` closes the cached stdin writer, falling back to `StandardInput`, in a `finally` block so the child receives EOF even when it exits during the copy.
+- `PathEnvironmentVariable.EnumerateDirectories` preserves PATH entries that are filesystem roots. Trailing separators were previously trimmed from `/` and `C:\`, turning them into the empty string and a drive-relative path.
+- `FilePathResolver` converts `DirectoryNotFoundException` and `PathTooLongException` from a relative target naming a missing directory into `FileNotFoundException`, matching the documented resolution contract. Directory inference no longer uses a broad catch and a bare `throw new Exception()`.
+- `RetryMiddleware` restores the caller's standard-input stream position when the retry loop ends, whether on success, exhausted attempts, or an exception. It no longer leaves the stream at the end. Cancellation of the backoff delay now surfaces as `CliInvokeCanceledException` with the original `OperationCanceledException` as its inner exception, and it does not consume a retry attempt.
+- Logging redaction recognizes `:` as a separator alongside whitespace and `=`, and redacts values of one character or more, including values starting with `-`.
+- `ProcessInvoker`'s constructor throws `ArgumentNullException` when `externalProcessFactory` is null.
+- `WindowsProcessControlAdapter` disposes the `Process` handle it opens for a by-ID lookup on every exit path, including a thread-enumeration failure.
+
+### Docs
+- `site/docs/guides/stdin-piping.md` documents that stdin is piped at most once per process and shows the two valid compositions: `StartAsync` then `CaptureBufferedResultAsync`, and `Start` then `CaptureBufferedResultAsync`.
+- `site/docs/guides/troubleshooting.md` corrects the stdin-encoding advice to say that CliInvoke copies bytes from the `StreamWriter.BaseStream` at its current position. Callers must write and flush before invoking and rewind the stream afterwards.
+- `site/docs/guides/middleware.md` updates the `UseLogging` redactor guidance and the runner-identification rules.
+- XML documentation added for the new resolver overload, the redactor APIs, `IExternalProcess` disposal and event-fault contracts, `Create`'s `suppressExceptions` behavior, and `ArgumentsSpec` collection-appending rules.
+
 ## [3.2.0] - 2026-11-26
 
 ### Added
