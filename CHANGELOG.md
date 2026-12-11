@@ -6,7 +6,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 > For releases prior to 2.0, see [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
-## [3.2.1] - Unreleased
+## [3.2.1] - 2026-12-11
 
 ### Added
 - `IFilePathResolver.ResolveFilePath(string, string?)` accepts an explicit base directory for the single-level, non-recursive fallback. The default interface implementation ignores the base directory and delegates to `ResolveFilePath(string)`. Existing resolvers keep their behavior. `FilePathResolver` and `CachingFilePathResolver` implement the overload, and `ExternalProcessFactory` passes `ProcessConfiguration.WorkingDirectoryPath` through it so a target name with no directory component resolves from the configured working directory. PATH lookup still runs first.
@@ -20,7 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - `CachingFilePathResolverOptions.Default` and `ShellMiddlewareOptions.Default` return a fresh instance on each access instead of a shared mutable instance. Callers set `ShellMiddlewareOptions.WindowCreation` and `UseShellExecution` in an object initializer because both properties are `init`-only.
 - `LoggingMiddleware` logs `ArgumentList` when it is populated, matching what the process receives; the `Arguments` string is used only when the list is empty. Captured stdout and stderr lines are split on both CR and LF, so children using a line separator other than the host's still log each line.
 - `RunnerConfigurationFactory` identifies shell runners by exact file name with the extension removed, compared case-insensitively. A substring match previously made a directory named `pwsh-wrapper` or a file named `pwsh-wrapper.exe` look like a PowerShell runner.
-- Updated Microsoft.Extensions.DependencyInjection.Abstractions, Microsoft.Extensions.Logging.Abstractions, and Microsoft.Extensions.Caching.Memory from 11.0.0 to 11.0.1; Meziantou.Analyzer from 3.0.341 to 3.0.346 in src and 3.0.344 in tests; TUnit from 1.87.12 to 1.90.4; and added System.Text.Json 11.0.1 to the test packages. The examples use CliInvoke 3.2.0, System.CommandLine 3.0.1, and Microsoft.Extensions.DependencyInjection 11.0.1.
+- Updated Microsoft.Extensions.DependencyInjection.Abstractions, Microsoft.Extensions.Logging.Abstractions, and Microsoft.Extensions.Caching.Memory from 11.0.0 to 11.0.1; Meziantou.Analyzer from 3.0.341 to 3.0.346 in src and 3.0.344 in tests; TUnit from 1.87.12 to 1.90.4; and added System.Text.Json 11.0.1 to the test packages. The examples use CliInvoke 3.2.1, System.CommandLine 3.0.1, and Microsoft.Extensions.DependencyInjection 11.0.1.
 
 ### Fixed
 - `ExternalProcess.Start`, both `StartAsync` overloads, `SuspendProcess`, `ResumeProcess`, and `Kill` throw `ObjectDisposedException` after disposal instead of acting on a disposed wrapper.
