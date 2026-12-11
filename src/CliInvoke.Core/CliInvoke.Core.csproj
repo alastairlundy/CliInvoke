@@ -27,16 +27,16 @@
         <IsTrimmable>true</IsTrimmable>
         <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-        <Version>3.1.0</Version>
-        <PackageVersion>3.2.0</PackageVersion>
+        <Version>3.2.1</Version>
+        <PackageVersion>3.2.1</PackageVersion>
         <PackageReleaseNotes>
-        - All three packages, `CliInvoke.Core`, `CliInvoke`, and `CliInvoke.Specializations`, now ship assets for .NET 10 and .NET 11. Source builds require the .NET 10 and .NET 11 SDKs, and `global.json` pins version 11.0.100.
-        - Validation rules and environment-variable comparisons also use less memory. `RequiresExitCodeZero` reuses the same function instead of creating a new one each time. `ProcessConfiguration.Equals` compares environment variables by key instead of comparing sorted lists.
-- `AllowExceptionsIfUnexpected` no longer swallows non-cancellation failures that happen near a timeout.
+        - `IFilePathResolver.ResolveFilePath(string, string?)` accepts an explicit base directory for the single-level, non-recursive fallback. PATH lookup still runs first, and the default interface implementation ignores the new argument, so existing resolvers keep their behavior.
+        - `ProcessConfiguration.GetHashCode` includes `UseShellExecution`, `RedirectStandardInput`, and `OutputRedirection`, which `Equals` already used. `ArgumentList` accepts a single empty-string entry; null entries still throw.
+        - XML docs added for the resolver overload, `IExternalProcess` disposal and event-fault contracts, `Create`'s `suppressExceptions` behavior, and `ArgumentsSpec` collection-appending rules.
         </PackageReleaseNotes>
         <Product>CliInvoke.Core</Product>
-        <AssemblyVersion>3.2.0.0</AssemblyVersion>
-        <FileVersion>3.2.0.0</FileVersion>
+        <AssemblyVersion>3.2.1.0</AssemblyVersion>
+        <FileVersion>3.2.1.0</FileVersion>
     </PropertyGroup>
 
     <PropertyGroup>
