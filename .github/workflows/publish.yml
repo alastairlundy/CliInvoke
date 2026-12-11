@@ -49,9 +49,9 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
 
-      # Stage all nupkgs for review before publication.
-      - name: Stage all nupkgs for NuGet.org review
+      # Publish all nupkgs directly to NuGet.org.
+      - name: Push all nupkgs to NuGet.org
         run: |
           for f in ./nupkgs/*.nupkg; do
-            dotnet package stage push "$f" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --group cliinvoke-staging
+            dotnet nuget push "$f" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --skip-duplicate
           done
