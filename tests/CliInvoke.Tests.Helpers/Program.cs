@@ -94,6 +94,11 @@ if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() || OperatingSystem.Is
         WriteMarker();
         context.Cancel = false;
     });
+
+    // Publish readiness only after the handler is armed. A caller that cancels immediately
+    // after Start would otherwise deliver SIGTERM while the CLR is still starting, killing
+    // the child before it can handle the signal and write its marker.
+    File.WriteAllText($"{markerPath}.ready", string.Empty);
 }
 
 await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(sleepSeconds)).ConfigureAwait(true);

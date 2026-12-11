@@ -107,7 +107,11 @@ public class PathEnvironmentVariableTests
 
         try
         {
-            string[] roots = ["/", @"C:\", @"C:\\"];
+            // Windows drive roots are only roots on Windows: on Unix a backslash is an
+            // ordinary character, so a Windows-style entry is correctly trimmed there.
+            string[] roots = OperatingSystem.IsWindows()
+                ? ["/", @"C:\", @"C:\\"]
+                : ["/", "//"];
 
             foreach (string root in roots)
             {

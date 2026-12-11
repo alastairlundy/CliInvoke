@@ -101,9 +101,7 @@ public class BufferedCancellationContractTests
     [Test]
     public async Task Buffered_CancellationAfterDrainCompletes_PreservesCapturedOutput()
     {
-        (string targetFilePath, string arguments) = GetWriteThenSleepCommand();
-
-        ProcessConfiguration configuration = new(targetFilePath, arguments, outputRedirection: true);
+        ProcessConfiguration configuration = CreateWriteThenSleepConfiguration();
         ProcessExitConfiguration exitConfiguration = new(
             ProcessTimeoutPolicy.None,
             ProcessExitBehaviour.ForcefulExit,
@@ -317,16 +315,29 @@ public class BufferedCancellationContractTests
     }
 
     /// <summary>
-    ///     Returns a child that writes one line, closes its stdout pipe, then sleeps.
-    ///     Closing stdout completes the output drain before cancellation, so the test can
-    ///     check that completed output survives a cancelled run. The compiled helper is
-    ///     used on every platform: closing <c>Console.Out</c> in a plain .NET child
-    ///     releases the pipe write handle, while a PowerShell host keeps its own stdout
-    ///     writer open and never signals end-of-file.
+    ///     Returns a child that writes one line, closes its stdout and stderr pipes, then
+    ///     sleeps. Closing the pipes completes the output drain before cancellation, so the
+    ///     test can check that completed output survives a cancelled run.
     /// </summary>
-    private static (string TargetFilePath, string Arguments) GetWriteThenSleepCommand()
+    /// <remarks>
+    ///     On Windows the compiled helper closes the native console handles. On Unix a .NET
+    ///     child keeps extra duplicates of stdout/stderr open, so closing the standard file
+    ///     descriptors does not signal end-of-file to the reading parent; a POSIX shell can
+    ///     close both streams with redirections and <c>exec</c> a sleeping child that holds
+    ///     neither write end. A PowerShell host is not used on any platform: it keeps its own
+    ///     stdout writer open and never signals end-of-file.
+    /// </remarks>
+    private static ProcessConfiguration CreateWriteThenSleepConfiguration()
     {
-        string helperPath = ProcessTestHelper.GetSignalTrappingHelperPath();
-        return (helperPath, "write-close-sleep completed-output 30");
+        if (OperatingSystem.IsWindows())
+        {
+            return new ProcessConfiguration(ProcessTestHelper.GetSignalTrappingHelperPath(),
+                "write-close-sleep completed-output 30", outputRedirection: true);
+        }
+
+        string shellPath = ProcessTestHelper.ResolveOnPath("sh") ?? "/bin/sh";
+        return new ProcessConfiguration(shellPath,
+            ["-c", "printf completed-output; exec 1>&- 2>&-; exec sleep 30"],
+            outputRedirection: true);
     }
 }

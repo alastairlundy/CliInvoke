@@ -21,6 +21,7 @@ public class RequestedCancellationExitBehaviourTests
     {
         string markerPath = Path.Combine(Path.GetTempPath(),
             $"cliinvoke-requested-graceful-{Guid.NewGuid():N}.marker");
+        string readyPath = $"{markerPath}.ready";
 
         using ProcessWrapper process = ProcessTestHelper.CreateSignalTrappingProcess(markerPath, sleepSeconds: 30);
         using CancellationTokenSource cancellationTokenSource = new();
@@ -34,6 +35,16 @@ public class RequestedCancellationExitBehaviourTests
 
         try
         {
+            // The helper arms its signal handlers during CLR startup. Deliver the interrupt
+            // only once it reports readiness, so the marker proves the handler ran.
+            if (!OperatingSystem.IsWindows())
+            {
+                await ProcessTestHelper.WaitForConditionAsync(
+                        () => File.Exists(readyPath), TimeSpan.FromSeconds(10),
+                        failureMessage: "The signal-trapping helper did not become ready.")
+                    .ConfigureAwait(true);
+            }
+
             Task waitTask = process.WaitForExitOrTimeoutAsync(exitConfiguration, cancellationTokenSource.Token);
             await cancellationTokenSource.CancelAsync().ConfigureAwait(true);
 
@@ -47,7 +58,12 @@ public class RequestedCancellationExitBehaviourTests
 
             // The Unix helper writes the marker when it receives SIGTERM.
             if (!OperatingSystem.IsWindows())
-                await Assert.That(File.Exists(markerPath)).IsTrue();
+            {
+                await ProcessTestHelper.WaitForConditionAsync(
+                        () => File.Exists(markerPath), TimeSpan.FromSeconds(10),
+                        failureMessage: "The child did not write the interrupt marker.")
+                    .ConfigureAwait(true);
+            }
         }
         finally
         {
@@ -58,6 +74,8 @@ public class RequestedCancellationExitBehaviourTests
 
             if (File.Exists(markerPath))
                 File.Delete(markerPath);
+            if (File.Exists(readyPath))
+                File.Delete(readyPath);
         }
     }
 
