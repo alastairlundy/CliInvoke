@@ -105,7 +105,8 @@ public class RunnerConfigurationFactory : IRunnerConfigurationFactory
                 runnerProcessConfig.Arguments,
                 ShellKind.PowerShell,
                 windowCreation: processConfigTarget.WindowCreation,
-                useShellExecution: processConfigTarget.UseShellExecution);
+                useShellExecution: processConfigTarget.UseShellExecution,
+                runnerArgumentList: runnerProcessConfig.ArgumentList);
 
             commandBuilder.SetArgumentList(rewritten.ArgumentList);
             commandBuilder.SetArguments(string.Empty);
@@ -126,9 +127,14 @@ public class RunnerConfigurationFactory : IRunnerConfigurationFactory
         else
         {
             // Discrete tokens: the runner executes the target without re-parsing.
+            // A discrete ArgumentList takes precedence over the legacy string on
+            // both sides of the composition (ADR 0005); its entries are forwarded
+            // verbatim so one entry stays one argument.
             List<string> argumentList = [];
 
-            if (!string.IsNullOrWhiteSpace(runnerProcessConfig.Arguments))
+            if (runnerProcessConfig.ArgumentList.Count > 0)
+                argumentList.AddRange(runnerProcessConfig.ArgumentList);
+            else if (!string.IsNullOrWhiteSpace(runnerProcessConfig.Arguments))
                 argumentList.AddRange(ArgumentTokenizer.Tokenize(runnerProcessConfig.Arguments));
 
             // End the option zone before a dash-prefixed target (POSIX/Windows sudo).
@@ -136,8 +142,7 @@ public class RunnerConfigurationFactory : IRunnerConfigurationFactory
                 argumentList.Add("--");
 
             argumentList.Add(processConfigTarget.TargetFilePath);
-            if (!string.IsNullOrWhiteSpace(processConfigTarget.Arguments))
-                argumentList.AddRange(ArgumentTokenizer.Tokenize(processConfigTarget.Arguments));
+            argumentList.AddRange(TokenisedWrappedArguments(processConfigTarget));
 
             commandBuilder.SetArgumentList(argumentList);
             commandBuilder.SetArguments(string.Empty);

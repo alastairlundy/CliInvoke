@@ -351,6 +351,12 @@ internal static class ShellRewriter
     ///     before the script entry; for the <see cref="ShellKind.Cmd"/> kind the
     ///     raw string is prepended to the composed command.
     /// </param>
+    /// <param name="runnerArgumentList">
+    ///     Optional discrete runner arguments. When non-empty, these take precedence
+    ///     over <paramref name="runnerArgs"/> for the
+    ///     <see cref="ShellKind.PowerShell"/> and <see cref="ShellKind.Posix"/>
+    ///     kinds and are emitted verbatim, one entry each, before the script entry.
+    /// </param>
     /// <param name="kind">The target shell for escaping and composition.</param>
     /// <param name="windowCreation">Whether to enable window creation for the spawned process.</param>
     /// <param name="useShellExecution">Whether to use shell execution for the spawned process.</param>
@@ -364,7 +370,8 @@ internal static class ShellRewriter
         ProcessConfiguration source,
         string shellTargetPath, string runnerArgs,
         ShellKind kind,
-        bool windowCreation, bool useShellExecution)
+        bool windowCreation, bool useShellExecution,
+        IReadOnlyList<string>? runnerArgumentList = null)
     {
         // When ArgumentList is non-empty it takes precedence over Arguments (matching
         // ProcessConfiguration's delivery contract); each verbatim entry is escaped
@@ -383,9 +390,11 @@ internal static class ShellRewriter
                     ? $"& {safePath}"
                     : $"& {safePath} {safeArgs}";
 
-                IReadOnlyList<string> runnerArgList =
-                    !string.IsNullOrWhiteSpace(runnerArgs)
-                        ? ArgumentTokenizer.Tokenize(runnerArgs) : [];
+                IReadOnlyList<string> runnerArgList = runnerArgumentList is { Count: > 0 }
+                    ? runnerArgumentList
+                    : !string.IsNullOrWhiteSpace(runnerArgs)
+                        ? ArgumentTokenizer.Tokenize(runnerArgs)
+                        : [];
 
                 List<string> argumentList = new(runnerArgList.Count + 1);
                 argumentList.AddRange(runnerArgList);
@@ -441,9 +450,11 @@ internal static class ShellRewriter
                     ? safePath
                     : $"{safePath} {safeArgs}";
 
-                IReadOnlyList<string> runnerArgList =
-                    !string.IsNullOrWhiteSpace(runnerArgs)
-                        ? ArgumentTokenizer.Tokenize(runnerArgs) : [];
+                IReadOnlyList<string> runnerArgList = runnerArgumentList is { Count: > 0 }
+                    ? runnerArgumentList
+                    : !string.IsNullOrWhiteSpace(runnerArgs)
+                        ? ArgumentTokenizer.Tokenize(runnerArgs)
+                        : [];
 
                 List<string> argumentList = new(runnerArgList.Count + 1);
                 argumentList.AddRange(runnerArgList);
