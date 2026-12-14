@@ -732,6 +732,108 @@ public class RunnerConfigurationFactoryTests
         await Assert.That(wrapped.ArgumentList[2]).IsEqualTo("/bin/sh");
     }
 
+    // ------------------------------------------------------------------------
+    //  ArgumentList precedence: the discrete form must be honoured on both sides
+    //  of the composition (ADR 0005; GHSA-qph2-96jq-gvx8)
+    // ------------------------------------------------------------------------
+
+    [Test]
+    public async Task CreateRunnerConfiguration_NonShell_RunnerArgumentList_PrecedesTarget()
+    {
+        // A sudo-like runner configured with a discrete ArgumentList must carry those
+        // entries ahead of the target path. Its legacy Arguments string is empty, so
+        // the ArgumentList is the only source of runner options; reading Arguments
+        // alone drops the privilege-drop option entirely.
+        IRunnerConfigurationFactory factory = new RunnerConfigurationFactory();
+        ProcessConfiguration runner = new ProcessConfiguration("/usr/bin/sudo")
+        {
+            ArgumentList = ["-u", "nobody"]
+        };
+        ProcessConfiguration target = new ProcessConfiguration("app.exe");
+
+        ProcessConfiguration wrapped = factory.CreateRunnerConfiguration(target, runner);
+
+        await Assert.That(wrapped.TargetFilePath).IsEqualTo("/usr/bin/sudo");
+        // The full token sequence comes first so a failure shows the actual value.
+        await Assert.That(string.Join(" | ", wrapped.ArgumentList))
+            .IsEqualTo("-u | nobody | app.exe");
+        await Assert.That(wrapped.ArgumentList.Count).IsEqualTo(3);
+        await Assert.That(wrapped.ArgumentList[0]).IsEqualTo("-u");
+        await Assert.That(wrapped.ArgumentList[1]).IsEqualTo("nobody");
+        await Assert.That(wrapped.ArgumentList[2]).IsEqualTo("app.exe");
+    }
+
+    [Test]
+    public async Task CreateRunnerConfiguration_NonShell_TargetArgumentList_PreservedVerbatim()
+    {
+        // A non-shell runner does not re-parse its arguments, so each target
+        // ArgumentList entry must reach the composed result as ONE token — including
+        // an entry that contains a space. Splitting it would change the caller's value.
+        IRunnerConfigurationFactory factory = new RunnerConfigurationFactory();
+        ProcessConfiguration runner = new ProcessConfiguration("sudo");
+        ProcessConfiguration target = new ProcessConfiguration("app.exe")
+        {
+            ArgumentList = ["--flag", "value with space"]
+        };
+
+        ProcessConfiguration wrapped = factory.CreateRunnerConfiguration(target, runner);
+
+        await Assert.That(string.Join(" | ", wrapped.ArgumentList))
+            .IsEqualTo("app.exe | --flag | value with space");
+        await Assert.That(wrapped.ArgumentList.Count).IsEqualTo(3);
+        await Assert.That(wrapped.ArgumentList[1]).IsEqualTo("--flag");
+        await Assert.That(wrapped.ArgumentList[2]).IsEqualTo("value with space");
+    }
+
+    [Test]
+    public async Task CreateRunnerConfiguration_NonShell_RunnerArgumentList_TakesPrecedence()
+    {
+        // When both forms are supplied on the runner, ArgumentList wins per the
+        // documented precedence contract; the legacy "-u root" must be ignored.
+        IRunnerConfigurationFactory factory = new RunnerConfigurationFactory();
+        ProcessConfiguration runner = new ProcessConfiguration("sudo")
+        {
+            Arguments = "-u root",
+            ArgumentList = ["-u", "nobody"]
+        };
+        ProcessConfiguration target = new ProcessConfiguration("app.exe");
+
+        ProcessConfiguration wrapped = factory.CreateRunnerConfiguration(target, runner);
+
+        await Assert.That(string.Join(" | ", wrapped.ArgumentList))
+            .IsEqualTo("-u | nobody | app.exe");
+        await Assert.That(wrapped.ArgumentList.Count).IsEqualTo(3);
+        await Assert.That(wrapped.ArgumentList[0]).IsEqualTo("-u");
+        await Assert.That(wrapped.ArgumentList[1]).IsEqualTo("nobody");
+        await Assert.That(wrapped.ArgumentList[2]).IsEqualTo("app.exe");
+    }
+
+    [Test]
+    public async Task CreateRunnerConfiguration_PowerShell_RunnerArgumentList_PrecedesScript()
+    {
+        // ShellRewriter's PowerShell composition places tokenised runner switches before
+        // the single shell-escaped script entry (AddRange(runnerArgList), then Add(script)).
+        // The factory forwards the runner's ArgumentList verbatim as those leading tokens,
+        // ignoring the legacy Arguments string when the list is non-empty.
+        IRunnerConfigurationFactory factory = new RunnerConfigurationFactory();
+        ProcessConfiguration runner = new ProcessConfiguration("pwsh.exe")
+        {
+            ArgumentList = ["-NoProfile", "-NonInteractive", "-Command"]
+        };
+        ProcessConfiguration target = BuildConfig("app.exe", "arg1");
+
+        ProcessConfiguration result = factory.CreateRunnerConfiguration(target, runner);
+
+        await Assert.That(result.Arguments).IsEqualTo(string.Empty);
+        await Assert.That(string.Join(" | ", result.ArgumentList))
+            .IsEqualTo("-NoProfile | -NonInteractive | -Command | & \"app.exe\" arg1");
+        await Assert.That(result.ArgumentList.Count).IsEqualTo(4);
+        await Assert.That(result.ArgumentList[0]).IsEqualTo("-NoProfile");
+        await Assert.That(result.ArgumentList[1]).IsEqualTo("-NonInteractive");
+        await Assert.That(result.ArgumentList[2]).IsEqualTo("-Command");
+        await Assert.That(result.ArgumentList[^1]).Contains("app.exe");
+    }
+
     /// <summary>
     ///     Creates a benign batch fixture that echoes its received arguments via
     ///     <c>%*</c>. The expansion re-parses composed argument text at execution
