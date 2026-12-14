@@ -56,6 +56,7 @@ namespace CliInvoke.Specializations.Middleware;
 [UnsupportedOSPlatform("ios")]
 [UnsupportedOSPlatform("tvos")]
 [UnsupportedOSPlatform("watchos")]
+[Obsolete(DeprecationMessages.DeprecationV4, false)]
 internal sealed class CmdMiddleware : IProcessMiddleware
 {
     /// <inheritdoc />

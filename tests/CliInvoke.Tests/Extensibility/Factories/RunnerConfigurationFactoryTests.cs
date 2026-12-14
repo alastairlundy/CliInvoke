@@ -734,7 +734,7 @@ public class RunnerConfigurationFactoryTests
 
     // ------------------------------------------------------------------------
     //  ArgumentList precedence: the discrete form must be honoured on both sides
-    //  of the composition (ADR 0005; GHSA-qph2-96jq-gvx8)
+    //  of the composition (ADR 0005)
     // ------------------------------------------------------------------------
 
     [Test]
