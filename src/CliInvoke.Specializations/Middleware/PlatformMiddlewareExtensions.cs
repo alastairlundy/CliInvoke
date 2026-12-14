@@ -7,6 +7,8 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
    */
 
+using CliInvoke.Specializations.Internal;
+
 namespace CliInvoke.Specializations.Middleware;
 
 /// <summary>
@@ -72,6 +74,7 @@ public static class PlatformMiddlewareExtensions
         [UnsupportedOSPlatform("ios")]
         [UnsupportedOSPlatform("tvos")]
         [UnsupportedOSPlatform("watchos")]
+        [Obsolete(DeprecationMessages.DeprecationV4, false)]
         public IProcessMiddlewareBuilder UseCmd()
         {
             ArgumentNullException.ThrowIfNull(builder);
