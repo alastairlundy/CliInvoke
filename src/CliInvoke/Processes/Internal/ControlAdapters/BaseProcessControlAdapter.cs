@@ -153,6 +153,18 @@ internal abstract class BaseProcessControlAdapter
             RedirectStandardError = processConfiguration.OutputRedirection,
         };
 
+#if NET11_0
+        if (processConfiguration.NullStandardHandles)
+        {
+            // Construction rejects contradictory settings, so the redirect flags stay false
+            // here, as the BCL requires when explicit standard handles are supplied.
+            // Each start opens its own handles; the wrapper closes them after the child starts.
+            processStartInfo.StandardInputHandle = File.OpenNullHandle();
+            processStartInfo.StandardOutputHandle = File.OpenNullHandle();
+            processStartInfo.StandardErrorHandle = File.OpenNullHandle();
+        }
+#endif
+
         // When a verbatim argument list is supplied (shell wrappers), emit it via ArgumentList so the OS command-line parser
         // passes each entry to the child unmodified. This prevents the double-parse command-injection vector where a
         // single re-tokenised Arguments string is re-interpreted by the wrapped shell. The read-only ArgumentList is the canonical source.

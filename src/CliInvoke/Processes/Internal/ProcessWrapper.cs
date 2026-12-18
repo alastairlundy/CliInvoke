@@ -459,6 +459,16 @@ internal class ProcessWrapper : Process
             HasStarted = false;
             throw MapWin32ExceptionToStartFailureException(exception, StartInfo.FileName);
         }
+#if NET11_0
+        finally
+        {
+            // The child received duplicated copies at start. Close the parent's handles
+            // whether the child launched or not; the next start opens its own.
+            StartInfo.StandardInputHandle?.Dispose();
+            StartInfo.StandardOutputHandle?.Dispose();
+            StartInfo.StandardErrorHandle?.Dispose();
+        }
+#endif
 
         if (!HasStarted)
             throw new InvalidOperationException($"Process with Target File Name of '{StartInfo.FileName}' could not be started.");
