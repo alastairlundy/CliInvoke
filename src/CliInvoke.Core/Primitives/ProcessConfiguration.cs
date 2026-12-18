@@ -231,7 +231,17 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
     /// </remarks>
     /// <seealso
     ///     href="https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.processstartinfo.redirectstandarderror" />
-    public bool UseShellExecution { get; init; }
+    public bool UseShellExecution
+    {
+        get;
+        init
+        {
+            field = value;
+#if NET11_0
+            ValidateNullStandardHandles(this);
+#endif
+        }
+    }
 
     /// <summary>
     ///     The Standard Input source to redirect Standard Input to if configured.
@@ -249,12 +259,32 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
     /// <seealso
     ///     href="https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.processstartinfo.redirectstandarderror" />
     [Obsolete("StandardInput is superseded by the PipeSource stdin property and will be removed in CliInvoke 4.0. Migrate with PipeSource.FromStream, for example PipeSource.FromStream(streamWriter.BaseStream). See ADR 0004.", DiagnosticId = "CLIINV0001")]
-    public StreamWriter? StandardInput { get; init; } = StreamWriter.Null;
+    public StreamWriter? StandardInput
+    {
+        get;
+        init
+        {
+            field = value;
+#if NET11_0
+            ValidateNullStandardHandles(this);
+#endif
+        }
+    } = StreamWriter.Null;
 
     /// <summary>
     ///     Whether to redirect the Standard Input.
     /// </summary>
-    public bool RedirectStandardInput { get; init; }
+    public bool RedirectStandardInput
+    {
+        get;
+        init
+        {
+            field = value;
+#if NET11_0
+            ValidateNullStandardHandles(this);
+#endif
+        }
+    }
 
     /// <summary>
     /// Whether to redirect process Standard Output and Error.
@@ -265,7 +295,50 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
     ///     <c>outputRedirection</c> argument says otherwise, so the default depends on which
     ///     constructor you call.
     /// </remarks>
-    public bool OutputRedirection { get; init; }
+    public bool OutputRedirection
+    {
+        get;
+        init
+        {
+            field = value;
+#if NET11_0
+            ValidateNullStandardHandles(this);
+#endif
+        }
+    }
+
+#if NET11_0
+    /// <summary>
+    ///     Connects the process's standard input, standard output, and standard error to the
+    ///     null device instead of inheriting the launcher's handles or opening pipes.
+    /// </summary>
+    /// <remarks>
+    ///     Available on net11.0 only. The member does not exist on net10.0, so code that sets
+    ///     it fails to compile there.
+    ///     <para>
+    ///         Standard input reads as empty input with an immediate end of file. Nothing
+    ///         holds the launcher's standard output or standard error, because the child's
+    ///         two output handles point at the null device.
+    ///     </para>
+    ///     <para>
+    ///         Defaults to <see langword="false" />, which leaves handle wiring unchanged.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when set to <see langword="true" /> together with
+    ///     <see cref="OutputRedirection"/>, <see cref="RedirectStandardInput"/>, a real
+    ///     <see cref="StandardInput"/>, or <see cref="UseShellExecution"/>.
+    /// </exception>
+    public bool NullStandardHandles
+    {
+        get;
+        init
+        {
+            field = value;
+            ValidateNullStandardHandles(this);
+        }
+    }
+#endif
 
     /// <summary>
     ///     The Process Resource Policy to be used for executing the Command.
@@ -313,6 +386,43 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
     ///     redirected (<see cref="OutputRedirection"/> is <c>true</c>).
     /// </remarks>
     public Encoding StandardErrorEncoding { get; init; } = Encoding.Default;
+
+#if NET11_0
+    /// <summary>
+    ///     Rejects standard-handle settings that contradict the null-device option.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <see cref="NullStandardHandles"/> is <see langword="true" /> and
+    ///     another standard-handle setting contradicts it.
+    /// </exception>
+    private static void ValidateNullStandardHandles(ProcessConfiguration configuration)
+    {
+        if (!configuration.NullStandardHandles) return;
+
+        if (configuration.OutputRedirection)
+        {
+            throw new ArgumentException(
+                "NullStandardHandles cannot be combined with OutputRedirection.",
+                nameof(configuration));
+        }
+
+        bool hasStandardInput = configuration.StandardInput is not null
+                                && configuration.StandardInput != StreamWriter.Null;
+        if (configuration.RedirectStandardInput || hasStandardInput)
+        {
+            throw new ArgumentException(
+                "NullStandardHandles cannot be combined with redirected or supplied standard input.",
+                nameof(configuration));
+        }
+
+        if (configuration.UseShellExecution)
+        {
+            throw new ArgumentException(
+                "NullStandardHandles cannot be combined with UseShellExecution.",
+                nameof(configuration));
+        }
+    }
+#endif
 
     /// <summary>
     ///     Determines if a Process configuration is equal to another Process configuration.
