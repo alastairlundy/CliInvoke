@@ -7,6 +7,8 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
    */
 
+using System.Runtime.CompilerServices;
+
 using CliInvoke.Core.Processes;
 using CliInvoke.Factories;
 
@@ -94,6 +96,9 @@ public static class CliRun
     ///     A task representing the asynchronous operation. The task result is a <see cref="ProcessResult" /> object
     ///     containing details of the executed process, including exit status and runtime information.
     /// </returns>
+    // Lower priority than the original overloads. A positional default third
+    // argument still binds to workingDirectory on those overloads.
+    [OverloadResolutionPriority(-1)]
     public static async Task<ProcessResult> RunAsync(string targetFilePath,
         string arguments, bool nullStandardHandles, string? workingDirectory = null,
         TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default)
@@ -186,6 +191,7 @@ public static class CliRun
     ///     A task representing the asynchronous operation. The task result is a <see cref="ProcessResult" /> object
     ///     containing details of the executed process, including exit status and runtime information.
     /// </returns>
+    [OverloadResolutionPriority(-1)]
     public static async Task<ProcessResult> RunAsync(string targetFilePath,
         IEnumerable<string> arguments, bool nullStandardHandles, string? workingDirectory = null,
         TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default)
@@ -483,6 +489,7 @@ public static class CliRun
     /// </param>
     /// <param name="workingDirectory">The working directory for the process. If null, the current directory is used.</param>
     /// <returns>The process ID of the started process.</returns>
+    [OverloadResolutionPriority(-1)]
     public static int FireAndForget(string targetFilePath, string arguments, bool nullStandardHandles,
         string? workingDirectory = null)
     {

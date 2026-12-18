@@ -12,6 +12,8 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Microsoft.Win32.SafeHandles;
+
 using CliInvoke.Processes.Internal.Cancellation;
 using CliInvoke.Processes.Internal.ControlAdapters;
 // ReSharper disable ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
@@ -71,6 +73,8 @@ internal class ProcessWrapper : Process
 
     // Guards DisposeStandardHandles against repeated StartInfo access after disposal.
     private bool _standardHandlesDisposed;
+
+    private readonly bool _nullStandardHandles;
 #endif
 
     internal ProcessWrapper(ProcessConfiguration configuration,
@@ -78,43 +82,35 @@ internal class ProcessWrapper : Process
     {
         ProcessControlAdapter = ProcessControlAdapterFactory.Create();
         ResourcePolicy = configuration.ResourcePolicy;
-
-        try
-        {
-            ProcessControlAdapter.ApplyConfiguration(this, configuration);
-            StartInfo.FileName = resolvedFilePath.FullName;
-
-            // Validated here rather than in ApplyConfiguration: the resolved absolute path can be
-            // substantially longer than the unresolved TargetFilePath (PATH lookup / recursion),
-            // so measuring before this overwrite would under-count the real command line.
-            if (OperatingSystem.IsWindows())
-                BaseProcessControlAdapter.ValidateCommandLineLength(StartInfo);
-
-            ProcessName = StartInfo.FileName;
-            EnableRaisingEvents = true;
-            Exited += OnExited;
-            Started += OnStarted;
-
-            HasStarted = false;
-        }
-        catch
-        {
 #if NET11_0
-            // A failed construction returns no wrapper for the caller to dispose, so any
-            // null standard handles ApplyConfiguration opened are released here.
-            DisposeStandardHandles();
+        _nullStandardHandles = configuration.NullStandardHandles;
 #endif
-            throw;
-        }
+
+        ProcessControlAdapter.ApplyConfiguration(this, configuration);
+        StartInfo.FileName = resolvedFilePath.FullName;
+
+        // Validated here rather than in ApplyConfiguration: the resolved absolute path can be
+        // substantially longer than the unresolved TargetFilePath (PATH lookup / recursion),
+        // so measuring before this overwrite would under-count the real command line.
+        if (OperatingSystem.IsWindows())
+            BaseProcessControlAdapter.ValidateCommandLineLength(StartInfo);
+
+        ProcessName = StartInfo.FileName;
+        EnableRaisingEvents = true;
+        Exited += OnExited;
+        Started += OnStarted;
+
+        HasStarted = false;
     }
 
 #if NET11_0
     /// <summary>
     ///     Releases the explicit standard handles carried by <see cref="Process.StartInfo" />,
-    ///     if present. <see cref="Start" /> calls this after the child starts, the
-    ///     constructor calls it on failure, and <see cref="Dispose(bool)" /> calls it on
-    ///     disposal. Later calls return without effect, because
-    ///     <see cref="SafeHandle.Dispose" /> tolerates repeats.
+    ///     if present. <see cref="Start" /> calls this after the child starts, and
+    ///     <see cref="Dispose(bool)" /> calls it on disposal. Later calls return without
+    ///     effect, because <see cref="SafeHandle.Dispose" /> tolerates repeats.
+    ///     <see cref="OpenNullStandardHandles" /> clears the guard when it opens
+    ///     the three handles again.
     /// </summary>
     internal void DisposeStandardHandles()
     {
@@ -125,6 +121,37 @@ internal class ProcessWrapper : Process
         StartInfo.StandardInputHandle?.Dispose();
         StartInfo.StandardOutputHandle?.Dispose();
         StartInfo.StandardErrorHandle?.Dispose();
+    }
+
+    /// <summary>
+    ///     Opens the three null-device handles into <see cref="Process.StartInfo" />.
+    ///     If opening a later handle fails, the catch block releases the handles
+    ///     already opened.
+    /// </summary>
+    internal void OpenNullStandardHandles()
+    {
+        _standardHandlesDisposed = false;
+
+        SafeFileHandle? nullInputHandle = null;
+        SafeFileHandle? nullOutputHandle = null;
+        SafeFileHandle? nullErrorHandle = null;
+
+        try
+        {
+            nullInputHandle = File.OpenNullHandle();
+            StartInfo.StandardInputHandle = nullInputHandle;
+            nullOutputHandle = File.OpenNullHandle();
+            StartInfo.StandardOutputHandle = nullOutputHandle;
+            nullErrorHandle = File.OpenNullHandle();
+            StartInfo.StandardErrorHandle = nullErrorHandle;
+        }
+        catch
+        {
+            nullInputHandle?.Dispose();
+            nullOutputHandle?.Dispose();
+            nullErrorHandle?.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -506,6 +533,12 @@ internal class ProcessWrapper : Process
 #endif
         try
         {
+#if NET11_0
+            // Opened here, not at construction. An unstarted wrapper holds no
+            // native handles, and Start's finally releases them.
+            if (_nullStandardHandles)
+                OpenNullStandardHandles();
+#endif
             HasStarted = base.Start();
         }
         catch(Win32Exception exception)
