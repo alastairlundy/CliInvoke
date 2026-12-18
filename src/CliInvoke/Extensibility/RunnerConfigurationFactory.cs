@@ -177,6 +177,9 @@ public class RunnerConfigurationFactory : IRunnerConfigurationFactory
             .SetStandardInputPipe(processConfigTarget.StandardInput ?? StreamWriter.Null)
             .SetOutputRedirection(processConfigTarget.OutputRedirection)
             .UseShellExecution(processConfigTarget.UseShellExecution)
+#if NET11_0
+            .SetNullStandardHandles(processConfigTarget.NullStandardHandles)
+#endif
             .EnableWindowCreation(processConfigTarget.WindowCreation);
 
         if (runnerProcessConfig.RequiresAdministrator)

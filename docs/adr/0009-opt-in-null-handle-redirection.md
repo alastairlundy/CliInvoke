@@ -12,7 +12,7 @@ Two independent reviews of CliInvoke 3.2.0 found the same gap. `ProcessConfigura
 
 The available workaround is a shell wrapper that redirects the child's handles to the null device. That reintroduces the quoting hazards the verbatim argument list exists to prevent, because the shell re-parses composed command text instead of receiving each argument as literal data. ADR 0005 records why the argument list is verbatim, and `GLOSSARY.md` defines this as Shell Wrapping.
 
-CliInvoke targets `net10.0` and `net11.0`. The .NET 11 runtime exposes `SafeFileHandle.OpenNullHandle` and the `ProcessStartInfo.StandardInputHandle`, `StandardOutputHandle`, and `StandardErrorHandle` properties needed for the wiring. The `net10.0` runtime has no equivalent path without reimplementing the spawn plumbing that ADR 0008 keeps on the shared-source leg.
+CliInvoke targets `net10.0` and `net11.0`. The .NET 11 runtime exposes `File.OpenNullHandle` and the `ProcessStartInfo.StandardInputHandle`, `StandardOutputHandle`, and `StandardErrorHandle` properties needed for the wiring. The `net10.0` runtime has no equivalent path without reimplementing the spawn plumbing that ADR 0008 keeps on the shared-source leg.
 
 ## Decision
 

@@ -55,6 +55,15 @@ public class ProcessConfigurationDerivationPropertyTests
                 else
                     stdIn = new StreamWriter(new MemoryStream());
 
+                bool outputRedirection = rng.Next() % 2 == 0;
+
+#if NET11_0
+                // Only set NullStandardHandles=true where construction validation allows.
+                bool nullStandardHandles = !outputRedirection && !useShellExec
+                    && !redirectStdIn && stdIn == StreamWriter.Null
+                    && rng.Next() % 2 == 0;
+#endif
+
                 Dictionary<string, string?> envVars = new(StringComparer.Ordinal);
                 int envCount = Math.Abs(rng.Next() % 5);
                 for (int i = 0; i < envCount; i++)
@@ -74,9 +83,12 @@ public class ProcessConfigurationDerivationPropertyTests
                     WindowCreation = rng.Next() % 2 == 0,
                     UseShellExecution = useShellExec,
                     RedirectStandardInput = redirectStdIn,
-                    OutputRedirection = rng.Next() % 2 == 0,
+                    OutputRedirection = outputRedirection,
                     EnvironmentVariables = envVars,
                     StandardInput = stdIn,
+#if NET11_0
+                    NullStandardHandles = nullStandardHandles,
+#endif
                     ResourcePolicy = ProcessResourcePolicy.Default,
                     Credential = UserCredential.Null,
                     StandardInputEncoding = Encoding.UTF8,
@@ -131,6 +143,13 @@ public class ProcessConfigurationDerivationPropertyTests
                     && derived.StandardOutputEncoding.Equals(source.StandardOutputEncoding)
                     // 15. StandardErrorEncoding
                     && derived.StandardErrorEncoding.Equals(source.StandardErrorEncoding);
+
+#if NET11_0
+                memberParity =
+                    // 17. NullStandardHandles (net11.0 only)
+                    memberParity
+                    && derived.NullStandardHandles == source.NullStandardHandles;
+#endif
 
                 // 16. StandardInput — resource-owning member, matched by reference.
                 bool standardInputRef =

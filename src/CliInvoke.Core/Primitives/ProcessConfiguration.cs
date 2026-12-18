@@ -309,20 +309,13 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
 
 #if NET11_0
     /// <summary>
-    ///     Connects the process's standard input, standard output, and standard error to the
-    ///     null device instead of inheriting the launcher's handles or opening pipes.
+    ///     Connects the child's standard input, output, and error to the null device
+    ///     instead of inheriting the launcher's handles or opening pipes. net11.0 only.
     /// </summary>
     /// <remarks>
-    ///     Available on net11.0 only. The member does not exist on net10.0, so code that sets
-    ///     it fails to compile there.
-    ///     <para>
-    ///         Standard input reads as empty input with an immediate end of file. Nothing
-    ///         holds the launcher's standard output or standard error, because the child's
-    ///         two output handles point at the null device.
-    ///     </para>
-    ///     <para>
-    ///         Defaults to <see langword="false" />, which leaves handle wiring unchanged.
-    ///     </para>
+    ///     Standard input reads as immediate end of file; output and error go nowhere.
+    ///     Defaults to <see langword="false" />, which leaves handle wiring unchanged.
+    ///     Absent from the net10.0 build, so code that sets it fails to compile there.
     /// </remarks>
     /// <exception cref="ArgumentException">
     ///     Thrown when set to <see langword="true" /> together with
@@ -403,7 +396,7 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
         {
             throw new ArgumentException(
                 "NullStandardHandles cannot be combined with OutputRedirection.",
-                nameof(configuration));
+                nameof(configuration.OutputRedirection));
         }
 
         bool hasStandardInput = configuration.StandardInput is not null
@@ -412,14 +405,14 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
         {
             throw new ArgumentException(
                 "NullStandardHandles cannot be combined with redirected or supplied standard input.",
-                nameof(configuration));
+                nameof(configuration.RedirectStandardInput));
         }
 
         if (configuration.UseShellExecution)
         {
             throw new ArgumentException(
                 "NullStandardHandles cannot be combined with UseShellExecution.",
-                nameof(configuration));
+                nameof(configuration.UseShellExecution));
         }
     }
 #endif
@@ -446,6 +439,9 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
                && ReferenceEquals(StandardInput?.BaseStream, other.StandardInput?.BaseStream)
                && RedirectStandardInput.Equals(other.RedirectStandardInput)
                && OutputRedirection == other.OutputRedirection
+#if NET11_0
+               && NullStandardHandles.Equals(other.NullStandardHandles)
+#endif
                && StandardInputEncoding.Equals(other.StandardInputEncoding)
                && StandardOutputEncoding.Equals(other.StandardOutputEncoding)
                && StandardErrorEncoding.Equals(other.StandardErrorEncoding);
@@ -546,6 +542,9 @@ public class ProcessConfiguration : IEquatable<ProcessConfiguration>
         hashCode.Add(UseShellExecution);
         hashCode.Add(RedirectStandardInput);
         hashCode.Add(OutputRedirection);
+#if NET11_0
+        hashCode.Add(NullStandardHandles);
+#endif
 
         hashCode.Add(StandardInput?.BaseStream);
         hashCode.Add(ResourcePolicy);

@@ -417,6 +417,12 @@ string-argument overloads. You can also set the property on a constructed
 pipe-hold symptom this option avoids, see
 [Guarded Execution](guarded-execution.md#anti-patterns).
 
+Configuration rewriting preserves the flag. `ProcessConfigurationBuilder`
+seeds and emits `NullStandardHandles`, so shell middleware and
+`IRunnerConfigurationFactory` keep the option after shell wrapping. Middleware
+that enables output redirection for buffered capture throws
+`ArgumentException` rather than dropping the option.
+
 ### 2. `ProcessExitConfiguration`
 
 Defined in `src/CliInvoke.Core/Primitives/ProcessExitConfiguration.cs`.

@@ -18,6 +18,7 @@
         <PackageReleaseNotes>
         - CliInvoke 3.3.0-alpha.1 adds `ProcessConfiguration.NullStandardHandles` on net11.0. The init-only option connects a child's standard input, output, and error to the null device. Stdin-reading children get immediate end of file, and nothing holds the launcher's pipes.
         - The `CliRun.FireAndForget` and `CliRun.RunAsync` string-argument overloads accept the option by name on net11.0. Callers can also set it on a constructed `ProcessConfiguration` passed to `CliRun.FireAndForget`. Buffered capture stays incompatible because it needs output redirection, which the option rejects at construction.
+        - Configuration rewriting preserves the option. `ProcessConfigurationBuilder` seeds and emits `NullStandardHandles` on net11.0, so shell middleware and `IRunnerConfigurationFactory` keep it.
         </PackageReleaseNotes>
         <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
         <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>

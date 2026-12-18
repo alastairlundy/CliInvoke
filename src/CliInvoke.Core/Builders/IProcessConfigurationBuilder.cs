@@ -167,6 +167,22 @@ public interface IProcessConfigurationBuilder
     /// <returns>The new ProcessConfigurationBuilder with the specified window creation behaviour.</returns>
     IProcessConfigurationBuilder EnableWindowCreation(bool enableWindowCreation);
 
+#if NET11_0
+    /// <summary>
+    ///     Connects the child's standard input, output, and error to the null device.
+    ///     net11.0 only; calling it on net10.0 fails to compile.
+    /// </summary>
+    /// <param name="nullStandardHandles">
+    ///     Whether to connect the three standard handles to the null device.
+    /// </param>
+    /// <returns>The same builder instance.</returns>
+    /// <remarks>
+    ///     <see cref="Build"/> throws <see cref="ArgumentException"/> when combined with
+    ///     output redirection, redirected or supplied standard input, or shell execution.
+    /// </remarks>
+    IProcessConfigurationBuilder SetNullStandardHandles(bool nullStandardHandles);
+#endif
+
     /// <summary>
     ///     Sets the encodings used for the standard input, output, and error streams.
     /// </summary>

@@ -53,10 +53,8 @@ public static class CliRun
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
     /// <param name="nullStandardHandles">
-    ///     When <see langword="true"/>, connects the child process's standard input, output,
-    ///     and error to the null device instead of inheriting the launcher's handles. Standard
-    ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
-    ///     Available on net11.0 only.
+    ///     Connects the child's three standard handles to the null device.
+    ///     net11.0 only. Defaults to <see langword="false"/>.
     /// </param>
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
@@ -115,10 +113,8 @@ public static class CliRun
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
     /// <param name="nullStandardHandles">
-    ///     When <see langword="true"/>, connects the child process's standard input, output,
-    ///     and error to the null device instead of inheriting the launcher's handles. Standard
-    ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
-    ///     Available on net11.0 only.
+    ///     Connects the child's three standard handles to the null device.
+    ///     net11.0 only. Defaults to <see langword="false"/>.
     /// </param>
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
@@ -344,11 +340,9 @@ public static class CliRun
     ///     waiting for it to exit. The process handle is disposed after starting.
     /// </summary>
     /// <remarks>
-    ///     On net11.0, <c>ProcessConfiguration.NullStandardHandles</c> composes with this
-    ///     method and with
-    ///     <see cref="RunAsync(ProcessConfiguration, ProcessExitConfiguration?, CancellationToken)"/>.
-    ///     The null device needs no reader, so it avoids the pipe-drain problem that pipe
-    ///     redirection creates here.
+    ///     On net11.0, <c>ProcessConfiguration.NullStandardHandles</c> composes with
+    ///     this method. The null device needs no reader, so the pipe-drain problem
+    ///     that pipe redirection creates here does not apply.
     /// </remarks>
     /// <param name="configuration">The configuration settings for starting the process.</param>
     /// <returns>The process ID of the started process.</returns>
@@ -365,8 +359,8 @@ public static class CliRun
     ///     Note that the position-argument <see cref="ProcessConfiguration" /> constructors
     ///     default <c>outputRedirection</c> to <see langword="true" />, so pass
     ///     <see langword="false" /> explicitly when building a configuration for this method.
-    ///     On net11.0, <c>ProcessConfiguration.NullStandardHandles</c> does not trigger this
-    ///     guard. Nothing needs to drain the null device after the process handle is disposed.
+    ///     On net11.0, <c>ProcessConfiguration.NullStandardHandles</c> does not trigger
+    ///     this guard; nothing needs to drain the null device.
     /// </exception>
     public static int FireAndForget(ProcessConfiguration configuration)
     {
@@ -390,10 +384,8 @@ public static class CliRun
     /// <param name="arguments">Command-line arguments for the executable. Defaults to an empty string if not specified.</param>
     /// <param name="workingDirectory">The working directory for the process. If null, the current directory is used.</param>
     /// <param name="nullStandardHandles">
-    ///     When <see langword="true"/>, connects the child process's standard input, output,
-    ///     and error to the null device instead of inheriting the launcher's handles. Standard
-    ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
-    ///     Available on net11.0 only.
+    ///     Connects the child's three standard handles to the null device.
+    ///     net11.0 only. Defaults to <see langword="false"/>.
     /// </param>
     /// <returns>The process ID of the started process.</returns>
     public static int FireAndForget(string targetFilePath, string arguments = "",
