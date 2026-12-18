@@ -26,6 +26,9 @@ namespace CliInvoke;
 /// </remarks>
 public static class CliRun
 {
+#if !NET11_0
+#pragma warning disable CS1572 // The documented parameter exists on net11.0 only.
+#endif
     /// <summary>
     /// Executes a specified process with the provided parameters asynchronously and returns the resulting process data.
     /// </summary>
@@ -49,14 +52,12 @@ public static class CliRun
     /// <param name="cancellationToken">
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
-#if NET11_0
     /// <param name="nullStandardHandles">
     ///     When <see langword="true"/>, connects the child process's standard input, output,
     ///     and error to the null device instead of inheriting the launcher's handles. Standard
     ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
     ///     Available on net11.0 only.
     /// </param>
-#endif
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
     /// containing details of the executed process, including exit status and runtime information.
@@ -78,7 +79,13 @@ public static class CliRun
 
         return await RunAsync(configuration, exitConfiguration, cancellationToken).ConfigureAwait(false);
     }
+#if !NET11_0
+#pragma warning restore CS1572
+#endif
 
+#if !NET11_0
+#pragma warning disable CS1572 // The documented parameter exists on net11.0 only.
+#endif
     /// <summary>
     /// Executes a specified process with the provided argument list asynchronously and returns the resulting process data.
     /// </summary>
@@ -107,14 +114,12 @@ public static class CliRun
     /// <param name="cancellationToken">
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
-#if NET11_0
     /// <param name="nullStandardHandles">
     ///     When <see langword="true"/>, connects the child process's standard input, output,
     ///     and error to the null device instead of inheriting the launcher's handles. Standard
     ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
     ///     Available on net11.0 only.
     /// </param>
-#endif
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
     /// containing details of the executed process, including exit status and runtime information.
@@ -138,6 +143,9 @@ public static class CliRun
         return await RunAsync(configuration, exitConfiguration, cancellationToken)
             .ConfigureAwait(false);
     }
+#if !NET11_0
+#pragma warning restore CS1572
+#endif
 
     /// <summary>
     /// Executes a process asynchronously with the specified configuration.
@@ -335,15 +343,13 @@ public static class CliRun
     ///     Starts a process using the specified configuration and returns its process ID without
     ///     waiting for it to exit. The process handle is disposed after starting.
     /// </summary>
-#if NET11_0
     /// <remarks>
-    ///     On net11.0, <see cref="ProcessConfiguration.NullStandardHandles"/> composes with this
+    ///     On net11.0, <c>ProcessConfiguration.NullStandardHandles</c> composes with this
     ///     method and with
     ///     <see cref="RunAsync(ProcessConfiguration, ProcessExitConfiguration?, CancellationToken)"/>.
     ///     The null device needs no reader, so it avoids the pipe-drain problem that pipe
     ///     redirection creates here.
     /// </remarks>
-#endif
     /// <param name="configuration">The configuration settings for starting the process.</param>
     /// <returns>The process ID of the started process.</returns>
     /// <exception cref="ArgumentException">
@@ -359,10 +365,8 @@ public static class CliRun
     ///     Note that the position-argument <see cref="ProcessConfiguration" /> constructors
     ///     default <c>outputRedirection</c> to <see langword="true" />, so pass
     ///     <see langword="false" /> explicitly when building a configuration for this method.
-#if NET11_0
-    ///     <see cref="ProcessConfiguration.NullStandardHandles"/> does not trigger this guard.
-    ///     Nothing needs to drain the null device after the process handle is disposed.
-#endif
+    ///     On net11.0, <c>ProcessConfiguration.NullStandardHandles</c> does not trigger this
+    ///     guard. Nothing needs to drain the null device after the process handle is disposed.
     /// </exception>
     public static int FireAndForget(ProcessConfiguration configuration)
     {
@@ -375,6 +379,9 @@ public static class CliRun
         return p.Start();
     }
 
+#if !NET11_0
+#pragma warning disable CS1572 // The documented parameter exists on net11.0 only.
+#endif
     /// <summary>
     ///     Starts a process using the specified file path and returns its process ID without
     ///     waiting for it to exit.
@@ -382,14 +389,12 @@ public static class CliRun
     /// <param name="targetFilePath">The path of the executable file to start.</param>
     /// <param name="arguments">Command-line arguments for the executable. Defaults to an empty string if not specified.</param>
     /// <param name="workingDirectory">The working directory for the process. If null, the current directory is used.</param>
-#if NET11_0
     /// <param name="nullStandardHandles">
     ///     When <see langword="true"/>, connects the child process's standard input, output,
     ///     and error to the null device instead of inheriting the launcher's handles. Standard
     ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
     ///     Available on net11.0 only.
     /// </param>
-#endif
     /// <returns>The process ID of the started process.</returns>
     public static int FireAndForget(string targetFilePath, string arguments = "",
         string? workingDirectory = null
@@ -412,6 +417,9 @@ public static class CliRun
 
         return FireAndForget(configuration);
     }
+#if !NET11_0
+#pragma warning restore CS1572
+#endif
 
     /// <summary>
     ///     Builds the <see cref="ProcessConfiguration" /> and <see cref="ProcessExitConfiguration" />
