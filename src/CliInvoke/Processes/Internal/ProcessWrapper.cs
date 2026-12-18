@@ -68,6 +68,9 @@ internal class ProcessWrapper : Process
     // the public Suspend/Resume pair symmetric. Also tells OnStarted that no post-start
     // suspend step is needed.
     private bool _awaitingInitialResume;
+
+    // Guards DisposeStandardHandles against repeated StartInfo access after disposal.
+    private bool _standardHandlesDisposed;
 #endif
 
     internal ProcessWrapper(ProcessConfiguration configuration,
@@ -75,22 +78,73 @@ internal class ProcessWrapper : Process
     {
         ProcessControlAdapter = ProcessControlAdapterFactory.Create();
         ResourcePolicy = configuration.ResourcePolicy;
-        ProcessControlAdapter.ApplyConfiguration(this, configuration);
-        StartInfo.FileName = resolvedFilePath.FullName;
 
-        // Validated here rather than in ApplyConfiguration: the resolved absolute path can be
-        // substantially longer than the unresolved TargetFilePath (PATH lookup / recursion),
-        // so measuring before this overwrite would under-count the real command line.
-        if (OperatingSystem.IsWindows())
-            BaseProcessControlAdapter.ValidateCommandLineLength(StartInfo);
+        try
+        {
+            ProcessControlAdapter.ApplyConfiguration(this, configuration);
+            StartInfo.FileName = resolvedFilePath.FullName;
 
-        ProcessName = StartInfo.FileName;
-        EnableRaisingEvents = true;
-        Exited += OnExited;
-        Started += OnStarted;
+            // Validated here rather than in ApplyConfiguration: the resolved absolute path can be
+            // substantially longer than the unresolved TargetFilePath (PATH lookup / recursion),
+            // so measuring before this overwrite would under-count the real command line.
+            if (OperatingSystem.IsWindows())
+                BaseProcessControlAdapter.ValidateCommandLineLength(StartInfo);
 
-        HasStarted = false;
+            ProcessName = StartInfo.FileName;
+            EnableRaisingEvents = true;
+            Exited += OnExited;
+            Started += OnStarted;
+
+            HasStarted = false;
+        }
+        catch
+        {
+#if NET11_0
+            // A failed construction returns no wrapper for the caller to dispose, so any
+            // null standard handles ApplyConfiguration opened are released here.
+            DisposeStandardHandles();
+#endif
+            throw;
+        }
     }
+
+#if NET11_0
+    /// <summary>
+    ///     Releases the explicit standard handles carried by <see cref="Process.StartInfo" />,
+    ///     if present. <see cref="Start" /> calls this after the child starts, the
+    ///     constructor calls it on failure, and <see cref="Dispose(bool)" /> calls it on
+    ///     disposal. Later calls return without effect, because
+    ///     <see cref="SafeHandle.Dispose" /> tolerates repeats.
+    /// </summary>
+    internal void DisposeStandardHandles()
+    {
+        if (_standardHandlesDisposed)
+            return;
+
+        _standardHandlesDisposed = true;
+        StartInfo.StandardInputHandle?.Dispose();
+        StartInfo.StandardOutputHandle?.Dispose();
+        StartInfo.StandardErrorHandle?.Dispose();
+    }
+
+    /// <summary>
+    ///     Releases any explicit standard handles carried by
+    ///     <see cref="Process.StartInfo" /> when the wrapper is disposed. The child received
+    ///     duplicated copies at start, so closing the parent's handles here never affects a
+    ///     running child.
+    /// </summary>
+    /// <param name="disposing">
+    ///     <see langword="true" /> when called from <see cref="IDisposable.Dispose" />;
+    ///     <see langword="false" /> from the finalizer path.
+    /// </param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            DisposeStandardHandles();
+
+        base.Dispose(disposing);
+    }
+#endif
     
     internal BaseProcessControlAdapter ProcessControlAdapter { get; }
 
@@ -464,9 +518,7 @@ internal class ProcessWrapper : Process
         {
             // The child received duplicated copies at start. Close the parent's handles
             // whether the child launched or not; the next start opens its own.
-            StartInfo.StandardInputHandle?.Dispose();
-            StartInfo.StandardOutputHandle?.Dispose();
-            StartInfo.StandardErrorHandle?.Dispose();
+            DisposeStandardHandles();
         }
 #endif
 

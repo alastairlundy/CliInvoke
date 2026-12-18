@@ -403,8 +403,13 @@ property assignment.
 Setting `NullStandardHandles = true` together with any of these contradicts
 the null-device wiring and throws `ArgumentException` at construction:
 
-- `OutputRedirection = true`, because buffered capture needs a pipe. This
-  rules out `RunBufferedAsync`, which enables output redirection.
+- `OutputRedirection = true`, because buffered capture needs a pipe.
+  Buffered capture also rejects a `NullStandardHandles` configuration before
+  launching the child: the `ProcessConfiguration` overload of
+  `RunBufferedAsync` and `ExecuteBufferedAsync` throw `ArgumentException` for
+  one, whether or not `OutputRedirection` is set on the configuration. The
+  string-argument `RunBufferedAsync` overloads force output redirection on, so
+  construction rejects the combination there.
 - `RedirectStandardInput = true` or a non-null `StandardInput` writer,
   because a null input cannot carry a supplied stream.
 - `UseShellExecution = true`, because shell-executed starts cannot take

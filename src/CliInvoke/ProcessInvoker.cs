@@ -164,6 +164,12 @@ public class ProcessInvoker : IProcessInvoker
     ///     Thrown when a validation rule in
     ///     <see cref="ProcessExitConfiguration.ValidationRules" /> rejects the process result.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     On net11.0, thrown before the child is launched when
+    ///     <paramref name="processConfiguration" /> has <c>NullStandardHandles</c> set to
+    ///     <see langword="true" />, or when middleware produces such a configuration.
+    ///     Buffered capture needs redirected output to return.
+    /// </exception>
     [UnsupportedOSPlatform("ios")]
     [UnsupportedOSPlatform("tvos")]
     [UnsupportedOSPlatform("browser")]

@@ -10,6 +10,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
+using Microsoft.Win32.SafeHandles;
+
 using CliInvoke.Processes.Internal.Cancellation;
 
 namespace CliInvoke.Processes.Internal.ControlAdapters;
@@ -154,16 +156,45 @@ internal abstract class BaseProcessControlAdapter
         };
 
 #if NET11_0
+        SafeFileHandle? nullInputHandle = null;
+        SafeFileHandle? nullOutputHandle = null;
+        SafeFileHandle? nullErrorHandle = null;
+
         if (processConfiguration.NullStandardHandles)
         {
             // Construction rejects contradictory settings, so the redirect flags stay false
             // here, as the BCL requires when explicit standard handles are supplied.
             // Each start opens its own handles; the wrapper closes them after the child starts.
-            processStartInfo.StandardInputHandle = File.OpenNullHandle();
-            processStartInfo.StandardOutputHandle = File.OpenNullHandle();
-            processStartInfo.StandardErrorHandle = File.OpenNullHandle();
+            // A failure part-way through acquisition releases the handles already opened,
+            // because no wrapper reaches the caller to dispose them.
+            try
+            {
+                nullInputHandle = File.OpenNullHandle();
+                processStartInfo.StandardInputHandle = nullInputHandle;
+                nullOutputHandle = File.OpenNullHandle();
+                processStartInfo.StandardOutputHandle = nullOutputHandle;
+                nullErrorHandle = File.OpenNullHandle();
+                processStartInfo.StandardErrorHandle = nullErrorHandle;
+            }
+            catch
+            {
+                nullInputHandle?.Dispose();
+                nullOutputHandle?.Dispose();
+                nullErrorHandle?.Dispose();
+                throw;
+            }
         }
 #endif
+
+        // Assign the assembled ProcessStartInfo before applying the mutations below.
+        // RequireRunningAsAdmin, SetUserCredential, and SetEnvironmentVariables mutate
+        // process.StartInfo in place, so they must run after this assignment to land on
+        // the instance that will actually be used to start the process. Mutating before
+        // the assignment silently drops environment variables, credentials, and the
+        // admin verb. Assigning here also transfers the null standard handles to
+        // the wrapper. If construction fails after this point, the wrapper
+        // constructor calls DisposeStandardHandles and releases them.
+        process.StartInfo = processStartInfo;
 
         // When a verbatim argument list is supplied (shell wrappers), emit it via ArgumentList so the OS command-line parser
         // passes each entry to the child unmodified. This prevents the double-parse command-injection vector where a
@@ -186,12 +217,6 @@ internal abstract class BaseProcessControlAdapter
 
         if (processStartInfo.RedirectStandardError)
             processStartInfo.StandardErrorEncoding = processConfiguration.StandardErrorEncoding;
-
-        // Assign the assembled ProcessStartInfo BEFORE applying platform-specific mutations below. RequireRunningAsAdmin,
-        // SetUserCredential, and SetEnvironmentVariables mutate process.StartInfo in place, so they must run after this
-        // assignment to land on the instance that will actually be used to start the process. Mutating before the
-        // assignment silently drops environment variables, credentials, and the admin verb.
-        process.StartInfo = processStartInfo;
 
         if (processConfiguration.RequiresAdministrator)
             RequireRunningAsAdmin(process);

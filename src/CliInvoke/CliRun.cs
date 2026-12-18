@@ -26,9 +26,6 @@ namespace CliInvoke;
 /// </remarks>
 public static class CliRun
 {
-#if !NET11_0
-#pragma warning disable CS1572 // The documented parameter exists on net11.0 only.
-#endif
     /// <summary>
     /// Executes a specified process with the provided parameters asynchronously and returns the resulting process data.
     /// </summary>
@@ -52,38 +49,63 @@ public static class CliRun
     /// <param name="cancellationToken">
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
-    /// <param name="nullStandardHandles">
-    ///     Connects the child's three standard handles to the null device.
-    ///     net11.0 only. Defaults to <see langword="false"/>.
-    /// </param>
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
     /// containing details of the executed process, including exit status and runtime information.
     /// </returns>
     public static async Task<ProcessResult> RunAsync(string targetFilePath,
         string arguments = "", string? workingDirectory = null, TimeSpan? timeoutTimeSpan = null,
-        CancellationToken cancellationToken = default
-#if NET11_0
-        , bool nullStandardHandles = false
-#endif
-        )
+        CancellationToken cancellationToken = default)
     {
         (ProcessConfiguration configuration, ProcessExitConfiguration exitConfiguration) =
-            BuildStringArgsConfig(targetFilePath, arguments, workingDirectory, timeoutTimeSpan, outputRedirection: false
-#if NET11_0
-                , nullStandardHandles: nullStandardHandles
-#endif
-            );
+            BuildStringArgsConfig(targetFilePath, arguments, workingDirectory, timeoutTimeSpan, outputRedirection: false);
 
         return await RunAsync(configuration, exitConfiguration, cancellationToken).ConfigureAwait(false);
     }
-#if !NET11_0
-#pragma warning restore CS1572
+
+#if NET11_0
+    /// <summary>
+    ///     Executes a specified process with the provided parameters asynchronously and returns the resulting process data,
+    ///     connecting the child's three standard handles to the null device when
+    ///     <paramref name="nullStandardHandles" /> is <see langword="true" />.
+    /// </summary>
+    /// <param name="targetFilePath">
+    ///     The path of the executable file to be run.
+    /// </param>
+    /// <param name="arguments">
+    ///     Command-line arguments for the executable.
+    /// </param>
+    /// <param name="nullStandardHandles">
+    ///     Connects the child's three standard handles to the null device. Required on this overload;
+    ///     use the overload without this parameter for the default <see langword="false" /> behaviour.
+    /// </param>
+    /// <param name="workingDirectory">
+    ///     The directory in which the process will be executed. If null, the current directory is used.
+    /// </param>
+    /// <param name="timeoutTimeSpan">
+    ///     The maximum duration that the process is allowed to run before it times out. If null, the default is
+    ///     <see cref="ProcessTimeoutPolicy.Default" />. See the overload without
+    ///     <paramref name="nullStandardHandles" /> for the timeout behaviour.
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     A token that can signal the cancellation of the operation before its completion.
+    /// </param>
+    /// <returns>
+    ///     A task representing the asynchronous operation. The task result is a <see cref="ProcessResult" /> object
+    ///     containing details of the executed process, including exit status and runtime information.
+    /// </returns>
+    public static async Task<ProcessResult> RunAsync(string targetFilePath,
+        string arguments, bool nullStandardHandles, string? workingDirectory = null,
+        TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default)
+    {
+        (ProcessConfiguration configuration, ProcessExitConfiguration exitConfiguration) =
+            BuildStringArgsConfig(targetFilePath, arguments, workingDirectory, timeoutTimeSpan,
+                outputRedirection: false, nullStandardHandles: nullStandardHandles);
+
+        return await RunAsync(configuration, exitConfiguration, cancellationToken).ConfigureAwait(false);
+    }
 #endif
 
-#if !NET11_0
-#pragma warning disable CS1572 // The documented parameter exists on net11.0 only.
-#endif
     /// <summary>
     /// Executes a specified process with the provided argument list asynchronously and returns the resulting process data.
     /// </summary>
@@ -112,35 +134,69 @@ public static class CliRun
     /// <param name="cancellationToken">
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
-    /// <param name="nullStandardHandles">
-    ///     Connects the child's three standard handles to the null device.
-    ///     net11.0 only. Defaults to <see langword="false"/>.
-    /// </param>
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
     /// containing details of the executed process, including exit status and runtime information.
     /// </returns>
     public static async Task<ProcessResult> RunAsync(string targetFilePath,
         IEnumerable<string> arguments, string? workingDirectory = null,
-        TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default
-#if NET11_0
-        , bool nullStandardHandles = false
-#endif
-        )
+        TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default)
     {
         (ProcessConfiguration configuration, ProcessExitConfiguration exitConfiguration) =
             BuildArgumentListConfig(targetFilePath, arguments, workingDirectory,
-                timeoutTimeSpan, outputRedirection: false
-#if NET11_0
-                , nullStandardHandles: nullStandardHandles
-#endif
-            );
+                timeoutTimeSpan, outputRedirection: false);
 
         return await RunAsync(configuration, exitConfiguration, cancellationToken)
             .ConfigureAwait(false);
     }
-#if !NET11_0
-#pragma warning restore CS1572
+
+#if NET11_0
+    /// <summary>
+    ///     Executes a specified process with the provided argument list asynchronously and returns the resulting process data,
+    ///     connecting the child's three standard handles to the null device when
+    ///     <paramref name="nullStandardHandles" /> is <see langword="true" />.
+    /// </summary>
+    /// <remarks>
+    ///     Each entry in <paramref name="arguments" /> is passed as an individual element of
+    ///     <see cref="ProcessConfiguration.ArgumentList" />, so the operating-system command-line
+    ///     parser delivers each entry to the child process unmodified.
+    /// </remarks>
+    /// <param name="targetFilePath">
+    ///     The path of the executable file to be run.
+    /// </param>
+    /// <param name="arguments">
+    ///     A sequence of individual arguments to pass to the executable.
+    /// </param>
+    /// <param name="nullStandardHandles">
+    ///     Connects the child's three standard handles to the null device. Required on this overload;
+    ///     use the overload without this parameter for the default <see langword="false" /> behaviour.
+    /// </param>
+    /// <param name="workingDirectory">
+    ///     The directory in which the process will be executed. If null, the current directory is used.
+    /// </param>
+    /// <param name="timeoutTimeSpan">
+    ///     The maximum duration that the process is allowed to run before it times out. If null, the default is
+    ///     <see cref="ProcessTimeoutPolicy.Default" />. See the overload without
+    ///     <paramref name="nullStandardHandles" /> for the timeout behaviour.
+    /// </param>
+    /// <param name="cancellationToken">
+    ///     A token that can signal the cancellation of the operation before its completion.
+    /// </param>
+    /// <returns>
+    ///     A task representing the asynchronous operation. The task result is a <see cref="ProcessResult" /> object
+    ///     containing details of the executed process, including exit status and runtime information.
+    /// </returns>
+    public static async Task<ProcessResult> RunAsync(string targetFilePath,
+        IEnumerable<string> arguments, bool nullStandardHandles, string? workingDirectory = null,
+        TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default)
+    {
+        (ProcessConfiguration configuration, ProcessExitConfiguration exitConfiguration) =
+            BuildArgumentListConfig(targetFilePath, arguments, workingDirectory,
+                timeoutTimeSpan, outputRedirection: false, nullStandardHandles: nullStandardHandles);
+
+        return await RunAsync(configuration, exitConfiguration, cancellationToken)
+            .ConfigureAwait(false);
+    }
 #endif
 
     /// <summary>
@@ -321,10 +377,27 @@ public static class CliRun
     /// <c>CancellationThrowsException</c> to <see langword="true"/> to receive an
     /// <see cref="OperationCanceledException"/> instead.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    ///     On net11.0, thrown before the child is launched when
+    ///     <paramref name="configuration" /> has <c>NullStandardHandles</c> set to
+    ///     <see langword="true" />. Buffered capture needs redirected output to return.
+    ///     This overload does not require
+    ///     <see cref="ProcessConfiguration.OutputRedirection" /> to be set on the
+    ///     configuration. This method and the pipeline both enforce the rejection.
+    /// </exception>
     public static Task<BufferedProcessResult> RunBufferedAsync(
         ProcessConfiguration configuration,
         ProcessExitConfiguration? exitConfiguration = null, CancellationToken cancellationToken = default)
     {
+#if NET11_0
+        if (configuration.NullStandardHandles)
+        {
+            throw new ArgumentException(
+                "NullStandardHandles cannot be used with buffered capture.",
+                nameof(configuration));
+        }
+#endif
+
         InvocationContext ctx = new(
             configuration,
             exitConfiguration ?? ProcessExitConfiguration.CreateGraceful(),
@@ -373,9 +446,6 @@ public static class CliRun
         return p.Start();
     }
 
-#if !NET11_0
-#pragma warning disable CS1572 // The documented parameter exists on net11.0 only.
-#endif
     /// <summary>
     ///     Starts a process using the specified file path and returns its process ID without
     ///     waiting for it to exit.
@@ -383,17 +453,9 @@ public static class CliRun
     /// <param name="targetFilePath">The path of the executable file to start.</param>
     /// <param name="arguments">Command-line arguments for the executable. Defaults to an empty string if not specified.</param>
     /// <param name="workingDirectory">The working directory for the process. If null, the current directory is used.</param>
-    /// <param name="nullStandardHandles">
-    ///     Connects the child's three standard handles to the null device.
-    ///     net11.0 only. Defaults to <see langword="false"/>.
-    /// </param>
     /// <returns>The process ID of the started process.</returns>
     public static int FireAndForget(string targetFilePath, string arguments = "",
-        string? workingDirectory = null
-#if NET11_0
-        , bool nullStandardHandles = false
-#endif
-        )
+        string? workingDirectory = null)
     {
         // ExitConfiguration is unused by FireAndForget
         workingDirectory ??= Environment.CurrentDirectory;
@@ -402,15 +464,40 @@ public static class CliRun
         {
             OutputRedirection = false,
             WorkingDirectoryPath = workingDirectory,
-#if NET11_0
-            NullStandardHandles = nullStandardHandles,
-#endif
         };
 
         return FireAndForget(configuration);
     }
-#if !NET11_0
-#pragma warning restore CS1572
+
+#if NET11_0
+    /// <summary>
+    ///     Starts a process using the specified file path and returns its process ID without
+    ///     waiting for it to exit, connecting the child's three standard handles to the null
+    ///     device when <paramref name="nullStandardHandles" /> is <see langword="true" />.
+    /// </summary>
+    /// <param name="targetFilePath">The path of the executable file to start.</param>
+    /// <param name="arguments">Command-line arguments for the executable.</param>
+    /// <param name="nullStandardHandles">
+    ///     Connects the child's three standard handles to the null device. Required on this overload;
+    ///     use the overload without this parameter for the default <see langword="false" /> behaviour.
+    /// </param>
+    /// <param name="workingDirectory">The working directory for the process. If null, the current directory is used.</param>
+    /// <returns>The process ID of the started process.</returns>
+    public static int FireAndForget(string targetFilePath, string arguments, bool nullStandardHandles,
+        string? workingDirectory = null)
+    {
+        // ExitConfiguration is unused by FireAndForget
+        workingDirectory ??= Environment.CurrentDirectory;
+
+        ProcessConfiguration configuration = new(targetFilePath, arguments)
+        {
+            OutputRedirection = false,
+            WorkingDirectoryPath = workingDirectory,
+            NullStandardHandles = nullStandardHandles,
+        };
+
+        return FireAndForget(configuration);
+    }
 #endif
 
     /// <summary>

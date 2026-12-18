@@ -39,6 +39,21 @@ internal class ProcessInvocationPipeline
     public async Task<TResult> InvokeAsync<TResult>(InvocationContext ctx)
         where TResult : ProcessResult
     {
+#if NET11_0
+        // Buffered capture returns redirected output. A null-handle configuration has no
+        // redirected output to return. Its ProcessConfiguration need not set
+        // OutputRedirection, so construction validation cannot reject this
+        // combination. Reject here, before the factory creates the child.
+        // Middleware runs before this point, so this check also covers a
+        // configuration that middleware produced.
+        if (ctx.Mode == InvocationMode.Buffered && ctx.Configuration.NullStandardHandles)
+        {
+            throw new ArgumentException(
+                "NullStandardHandles cannot be used with buffered capture.",
+                nameof(ctx));
+        }
+#endif
+
         long? truncationCap = ctx.ExitConfiguration.MaxBufferedOutputBytes;
 
         // Raw mode waits for exit without draining redirected output, so a redirected pipe nobody reads fills up and blocks

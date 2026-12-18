@@ -179,8 +179,25 @@ public interface IProcessConfigurationBuilder
     /// <remarks>
     ///     <see cref="Build"/> throws <see cref="ArgumentException"/> when combined with
     ///     output redirection, redirected or supplied standard input, or shell execution.
+    ///     The default implementation returns the builder unchanged for
+    ///     <see langword="false" /> and throws <see cref="NotSupportedException" /> for
+    ///     <see langword="true" />. Implementations that do not override this member
+    ///     still compile against the net11.0 interface.
     /// </remarks>
-    IProcessConfigurationBuilder SetNullStandardHandles(bool nullStandardHandles);
+    /// <exception cref="NotSupportedException">
+    ///     Thrown by the default implementation when
+    ///     <paramref name="nullStandardHandles" /> is <see langword="true" />.
+    /// </exception>
+    IProcessConfigurationBuilder SetNullStandardHandles(bool nullStandardHandles)
+    {
+        if (nullStandardHandles)
+        {
+            throw new NotSupportedException(
+                "This IProcessConfigurationBuilder implementation does not support null standard handles.");
+        }
+
+        return this;
+    }
 #endif
 
     /// <summary>
