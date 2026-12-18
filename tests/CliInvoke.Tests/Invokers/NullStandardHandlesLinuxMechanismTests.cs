@@ -33,9 +33,14 @@ public class NullStandardHandlesLinuxMechanismTests
         string stdoutMarker = Path.Combine(markerDir, "fd1.txt");
         string stderrMarker = Path.Combine(markerDir, "fd2.txt");
 
-        // $$ is the shell's own process id, so readlink reports the shell's descriptors
-        // instead of the descriptor the shell gives readlink for this command.
-        const string script = "readlink /proc/$$/fd/1 > \"$1\"; readlink /proc/$$/fd/2 > \"$2\"";
+        // $$ is the shell's own process id, so readlink reports the shell's
+        // descriptors. The reads run as the left side of a pipeline so the
+        // marker redirect is applied in a forked child: dash applies a simple
+        // command's redirect in the shell process itself around the fork,
+        // which would point the shell's fd 1 at the marker while readlink
+        // runs and read back the marker path instead of /dev/null.
+        const string script =
+            "readlink /proc/$$/fd/1 | cat > \"$1\"; readlink /proc/$$/fd/2 | cat > \"$2\"";
 
         try
         {
