@@ -49,16 +49,32 @@ public static class CliRun
     /// <param name="cancellationToken">
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
+#if NET11_0
+    /// <param name="nullStandardHandles">
+    ///     When <see langword="true"/>, connects the child process's standard input, output,
+    ///     and error to the null device instead of inheriting the launcher's handles. Standard
+    ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
+    ///     Available on net11.0 only.
+    /// </param>
+#endif
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
     /// containing details of the executed process, including exit status and runtime information.
     /// </returns>
     public static async Task<ProcessResult> RunAsync(string targetFilePath,
         string arguments = "", string? workingDirectory = null, TimeSpan? timeoutTimeSpan = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+#if NET11_0
+        , bool nullStandardHandles = false
+#endif
+        )
     {
         (ProcessConfiguration configuration, ProcessExitConfiguration exitConfiguration) =
-            BuildStringArgsConfig(targetFilePath, arguments, workingDirectory, timeoutTimeSpan, outputRedirection: false);
+            BuildStringArgsConfig(targetFilePath, arguments, workingDirectory, timeoutTimeSpan, outputRedirection: false
+#if NET11_0
+                , nullStandardHandles: nullStandardHandles
+#endif
+            );
 
         return await RunAsync(configuration, exitConfiguration, cancellationToken).ConfigureAwait(false);
     }
@@ -91,17 +107,33 @@ public static class CliRun
     /// <param name="cancellationToken">
     /// A token that can signal the cancellation of the operation before its completion.
     /// </param>
+#if NET11_0
+    /// <param name="nullStandardHandles">
+    ///     When <see langword="true"/>, connects the child process's standard input, output,
+    ///     and error to the null device instead of inheriting the launcher's handles. Standard
+    ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
+    ///     Available on net11.0 only.
+    /// </param>
+#endif
     /// <returns>
     /// A task representing the asynchronous operation. The task result is a <see cref="ProcessResult"/> object
     /// containing details of the executed process, including exit status and runtime information.
     /// </returns>
     public static async Task<ProcessResult> RunAsync(string targetFilePath,
         IEnumerable<string> arguments, string? workingDirectory = null,
-        TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default)
+        TimeSpan? timeoutTimeSpan = null, CancellationToken cancellationToken = default
+#if NET11_0
+        , bool nullStandardHandles = false
+#endif
+        )
     {
         (ProcessConfiguration configuration, ProcessExitConfiguration exitConfiguration) =
             BuildArgumentListConfig(targetFilePath, arguments, workingDirectory,
-                timeoutTimeSpan, outputRedirection: false);
+                timeoutTimeSpan, outputRedirection: false
+#if NET11_0
+                , nullStandardHandles: nullStandardHandles
+#endif
+            );
 
         return await RunAsync(configuration, exitConfiguration, cancellationToken)
             .ConfigureAwait(false);
@@ -303,6 +335,15 @@ public static class CliRun
     ///     Starts a process using the specified configuration and returns its process ID without
     ///     waiting for it to exit. The process handle is disposed after starting.
     /// </summary>
+#if NET11_0
+    /// <remarks>
+    ///     On net11.0, <see cref="ProcessConfiguration.NullStandardHandles"/> composes with this
+    ///     method and with
+    ///     <see cref="RunAsync(ProcessConfiguration, ProcessExitConfiguration?, CancellationToken)"/>.
+    ///     The null device needs no reader, so it avoids the pipe-drain problem that pipe
+    ///     redirection creates here.
+    /// </remarks>
+#endif
     /// <param name="configuration">The configuration settings for starting the process.</param>
     /// <returns>The process ID of the started process.</returns>
     /// <exception cref="ArgumentException">
@@ -318,6 +359,10 @@ public static class CliRun
     ///     Note that the position-argument <see cref="ProcessConfiguration" /> constructors
     ///     default <c>outputRedirection</c> to <see langword="true" />, so pass
     ///     <see langword="false" /> explicitly when building a configuration for this method.
+#if NET11_0
+    ///     <see cref="ProcessConfiguration.NullStandardHandles"/> does not trigger this guard.
+    ///     Nothing needs to drain the null device after the process handle is disposed.
+#endif
     /// </exception>
     public static int FireAndForget(ProcessConfiguration configuration)
     {
@@ -337,14 +382,33 @@ public static class CliRun
     /// <param name="targetFilePath">The path of the executable file to start.</param>
     /// <param name="arguments">Command-line arguments for the executable. Defaults to an empty string if not specified.</param>
     /// <param name="workingDirectory">The working directory for the process. If null, the current directory is used.</param>
+#if NET11_0
+    /// <param name="nullStandardHandles">
+    ///     When <see langword="true"/>, connects the child process's standard input, output,
+    ///     and error to the null device instead of inheriting the launcher's handles. Standard
+    ///     input reads as an immediate end of file. Defaults to <see langword="false"/>.
+    ///     Available on net11.0 only.
+    /// </param>
+#endif
     /// <returns>The process ID of the started process.</returns>
-    public static int FireAndForget(string targetFilePath, string arguments = "", string? workingDirectory = null)
+    public static int FireAndForget(string targetFilePath, string arguments = "",
+        string? workingDirectory = null
+#if NET11_0
+        , bool nullStandardHandles = false
+#endif
+        )
     {
         // ExitConfiguration is unused by FireAndForget
         workingDirectory ??= Environment.CurrentDirectory;
 
         ProcessConfiguration configuration = new(targetFilePath, arguments)
-            { OutputRedirection = false, WorkingDirectoryPath = workingDirectory };
+        {
+            OutputRedirection = false,
+            WorkingDirectoryPath = workingDirectory,
+#if NET11_0
+            NullStandardHandles = nullStandardHandles,
+#endif
+        };
 
         return FireAndForget(configuration);
     }
@@ -355,12 +419,22 @@ public static class CliRun
     /// </summary>
     private static (ProcessConfiguration Configuration, ProcessExitConfiguration ExitConfiguration) BuildStringArgsConfig(
         string targetFilePath, string arguments, string? workingDirectory, TimeSpan? timeoutTimeSpan, bool outputRedirection,
-        long? maxBufferedOutputBytes = null)
+        long? maxBufferedOutputBytes = null
+#if NET11_0
+        , bool nullStandardHandles = false
+#endif
+        )
     {
         workingDirectory ??= Environment.CurrentDirectory;
 
         ProcessConfiguration configuration = new(
-            targetFilePath, arguments, outputRedirection) { WorkingDirectoryPath = workingDirectory };
+            targetFilePath, arguments, outputRedirection)
+        {
+            WorkingDirectoryPath = workingDirectory,
+#if NET11_0
+            NullStandardHandles = nullStandardHandles,
+#endif
+        };
 
         ProcessExitConfiguration exitConfiguration = ProcessExitConfiguration.WithMaxBufferedOutputBytes(
             ProcessExitConfiguration.CreateGraceful(
@@ -378,13 +452,22 @@ public static class CliRun
         BuildArgumentListConfig(
             string targetFilePath, IEnumerable<string> arguments,
             string? workingDirectory, TimeSpan? timeoutTimeSpan,
-            bool outputRedirection, long? maxBufferedOutputBytes = null)
+            bool outputRedirection, long? maxBufferedOutputBytes = null
+#if NET11_0
+            , bool nullStandardHandles = false
+#endif
+            )
     {
         workingDirectory ??= Environment.CurrentDirectory;
 
         ProcessConfiguration configuration = new(
                 targetFilePath, arguments, outputRedirection)
-            { WorkingDirectoryPath = workingDirectory };
+            {
+                WorkingDirectoryPath = workingDirectory,
+#if NET11_0
+                NullStandardHandles = nullStandardHandles,
+#endif
+            };
 
         ProcessExitConfiguration exitConfiguration =
             ProcessExitConfiguration.WithMaxBufferedOutputBytes(
