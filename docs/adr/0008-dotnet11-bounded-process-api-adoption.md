@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-05
 - Record: `docs/IMPLEMENTATION-CliInvoke_Improvement_Report.md`, Part 3 (the .NET 11 decision ledger was removed from the repository)
+- Note: ADR 0009 supersedes one item on this ADR's decline list, std-handle pre-spawning, for the opt-in null-device redirection use. The other declined APIs remain declined.
 
 ## Context
 
