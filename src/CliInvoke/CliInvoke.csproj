@@ -16,23 +16,14 @@
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <PackageReleaseNotes>
-        - `IFilePathResolver.ResolveFilePath(string, string?)` accepts a base directory for the non-recursive fallback. `FilePathResolver` and `CachingFilePathResolver` implement it, and `ExternalProcessFactory` passes `ProcessConfiguration.WorkingDirectoryPath` through the overload. PATH lookup still runs first.
-        - `UseLogging(Func&lt;string?, string&gt;?)` accepts a redactor delegate. `AddCliInvoke` also resolves an optional redactor from DI, so callers can register one redactor for all invocations.
-        - `CachingFilePathResolver` keys entries on target, PATH, current working directory, and base directory, and still checks each hit with `File.Exists`. `CachingFilePathResolverOptions.Default` returns a fresh instance per access.
-        - `LoggingMiddleware` logs `ArgumentList` when present and splits captured output on both CR and LF. Redaction treats `:` as a separator and redacts values of one or more characters, including values starting with `-`.
-        - `RunnerConfigurationFactory` matches shell runners by exact file name, case-insensitively, so names like `pwsh-wrapper.exe` no longer match PowerShell.
-        - `OutputTruncationMiddleware` keeps the smaller of an existing `MaxBufferedOutputBytes` cap and `TruncationOptions.MaxBytes`.
-        - Disposed `ExternalProcess` wrappers throw `ObjectDisposedException` from `Start`, `StartAsync`, `SuspendProcess`, `ResumeProcess`, and `Kill`. If a `Started` subscriber throws, CliInvoke kills the child before propagating the exception. CliInvoke absorbs exceptions from `Exited` subscribers, which fire on a thread-pool callback where an escaping exception could terminate the host.
-        - `ProcessWrapper` closes the cached stdin writer in a `finally` block so the child receives EOF. `RetryMiddleware` restores the caller's stdin position after retries, and backoff cancellation surfaces as `CliInvokeCanceledException` without consuming an attempt.
-        - `FilePathResolver` maps missing-directory errors to `FileNotFoundException`, and `PathEnvironmentVariable` preserves filesystem roots in PATH.
-        - `ProcessInvoker`'s constructor rejects a null factory. `WindowsProcessControlAdapter` disposes the handle opened for by-ID lookups on every exit path.
-        - Updated Microsoft.Extensions.DependencyInjection.Abstractions, Microsoft.Extensions.Logging.Abstractions, and Microsoft.Extensions.Caching.Memory to 11.0.1.
+        - CliInvoke 3.3.0-alpha.1 adds `ProcessConfiguration.NullStandardHandles` on net11.0. The init-only option connects a child's standard input, output, and error to the null device. Stdin-reading children get immediate end of file, and nothing holds the launcher's pipes.
+        - The `CliRun.FireAndForget` and `CliRun.RunAsync` string-argument overloads accept the option by name on net11.0. Callers can also set it on a constructed `ProcessConfiguration` passed to `CliRun.FireAndForget`. Buffered capture stays incompatible because it needs output redirection, which the option rejects at construction.
         </PackageReleaseNotes>
         <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
         <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <PackageVersion>3.2.1</PackageVersion>
-        <AssemblyVersion>3.2.1.0</AssemblyVersion>
+        <PackageVersion>3.3.0-alpha.1</PackageVersion>
+        <AssemblyVersion>3.3.0.0</AssemblyVersion>
         <PackageTags>shell,command-line,cli,automation,execute,executable,wrapper,powershell,cmd,timeout,cancellation,standard-input,standard-output,standard-error,invoke,process,invocation,execution</PackageTags>
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
         <PackageIcon>icon.png</PackageIcon>
@@ -40,7 +31,7 @@
         <PackageId>CliInvoke</PackageId>
         <Product>CliInvoke</Product>
         <PolyEnsure>true</PolyEnsure>
-        <FileVersion>3.2.1.0</FileVersion>
+        <FileVersion>3.3.0.0</FileVersion>
 <!--
         <PolyArgumentExceptions>true</PolyArgumentExceptions>
 -->

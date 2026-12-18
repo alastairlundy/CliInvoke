@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 > For releases prior to 2.0, see [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
+## [3.3.0-alpha.1] - 2026-12-18
+
+### Added
+- `ProcessConfiguration.NullStandardHandles` (net11.0 only). Setting it to `true` connects the child's standard input, output, and error to the null device. Standard input reads as empty input with an immediate end of file, and stdout and stderr go nowhere, so nothing holds the launcher's pipes. The option is init-only, defaults to `false`, and remains absent from the `net10.0` build, where code that sets it fails to compile.
+- Construction throws `ArgumentException` when `NullStandardHandles` is combined with `OutputRedirection`, `RedirectStandardInput`, a non-null `StandardInput`, or `UseShellExecution`. `CliRun.RunBufferedAsync` is therefore incompatible because buffered capture needs redirected output. The `CliRun.FireAndForget` and `CliRun.RunAsync` string-argument overloads accept a named `nullStandardHandles` argument on net11.0. Callers can also set the property on a constructed `ProcessConfiguration` and pass it to `CliRun.FireAndForget`.
+
+### Docs
+- The configuration guide documents the option's semantics, net11.0 availability, and contradiction rules. The guarded-execution guide documents the pipe-hold hazard, where a fire-and-forget child inheriting the launcher's handles blocks downstream end of file until it exits, and points to this option as the fix.
+
 ## [3.2.1] - 2026-12-11
 
 ### Added
