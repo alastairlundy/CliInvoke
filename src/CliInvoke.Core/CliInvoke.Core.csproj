@@ -27,16 +27,16 @@
         <IsTrimmable>true</IsTrimmable>
         <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-        <Version>3.2.1</Version>
-        <PackageVersion>3.2.1</PackageVersion>
+        <Version>3.3.0-alpha.1</Version>
+        <PackageVersion>3.3.0-alpha.1</PackageVersion>
         <PackageReleaseNotes>
-        - `IFilePathResolver.ResolveFilePath(string, string?)` accepts an explicit base directory for the single-level, non-recursive fallback. PATH lookup still runs first, and the default interface implementation ignores the new argument, so existing resolvers keep their behavior.
-        - `ProcessConfiguration.GetHashCode` includes `UseShellExecution`, `RedirectStandardInput`, and `OutputRedirection`, which `Equals` already used. `ArgumentList` accepts a single empty-string entry; null entries still throw.
-        - XML docs added for the resolver overload, `IExternalProcess` disposal and event-fault contracts, `Create`'s `suppressExceptions` behavior, and `ArgumentsSpec` collection-appending rules.
+        - CliInvoke 3.3.0-alpha.1 adds `ProcessConfiguration.NullStandardHandles` on net11.0. The init-only option connects a child's standard input, output, and error to the null device. Stdin-reading children get immediate end of file, and nothing holds the launcher's pipes.
+        - The option is absent from the net10.0 build and throws `ArgumentException` at construction when combined with `OutputRedirection`, `RedirectStandardInput`, a non-null `StandardInput`, or `UseShellExecution`.
+        - Configuration rewriting preserves the flag. `ProcessConfigurationBuilder` seeds and emits `NullStandardHandles`, so shell middleware and `IRunnerConfigurationFactory` keep it. `Equals` and `GetHashCode` include the flag.
         </PackageReleaseNotes>
         <Product>CliInvoke.Core</Product>
-        <AssemblyVersion>3.2.1.0</AssemblyVersion>
-        <FileVersion>3.2.1.0</FileVersion>
+        <AssemblyVersion>3.3.0.0</AssemblyVersion>
+        <FileVersion>3.3.0.0</FileVersion>
     </PropertyGroup>
 
     <PropertyGroup>

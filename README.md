@@ -33,6 +33,7 @@ CliInvoke runs external processes from C# without the `System.Diagnostics.Proces
 ## Features
 
 * Launch guardrails: the Windows command-line length check catches the ~32,767 character `CreateProcess` limit before the process starts, instead of failing later with Win32 error 206.
+* On .NET 11, `ProcessConfiguration.NullStandardHandles` connects a child's standard input, output, and error to the null device. Stdin-reading children get immediate end of file, and no child holds the launcher's pipes. The `CliRun.FireAndForget` and `CliRun.RunAsync` string-argument overloads accept the option by name.
 * Mockable design: reference `CliInvoke.Core` abstractions in your libraries and mock `IProcessInvoker` in unit tests.
 * A middleware pipeline for logging, retries, output truncation, and post-exit validation; PowerShell and CMD specializations via `UsePowerShell` and `UseCmd` <sup>1</sup>
 * Dependency Injection extensions register `IProcessInvoker`, `IExternalProcessFactory`, and middleware from a single `AddCliInvoke()` call.

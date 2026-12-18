@@ -383,6 +383,51 @@ immutable value object. The `StandardInput` (`StreamWriter`) and `UserCredential
 remain **your** responsibility to dispose. See the
 [Resource Disposal](./resource-disposal.md) guide for ownership rules.
 
+#### `NullStandardHandles` (net11.0 only)
+
+`NullStandardHandles` is an init-only `bool` on `ProcessConfiguration` that
+defaults to `false`. Setting it to `true` connects all three of the child's
+standard handles to the null device (`NUL` on Windows, `/dev/null` on Unix)
+instead of inheriting the launcher's handles or opening pipes:
+
+- Standard input reads as empty input with an immediate end of file.
+- Standard output and standard error go to the null device, so nothing holds
+  the launcher's pipes. A downstream reader reaches end of file without
+  waiting for the child to exit.
+
+The member exists on the `net11.0` build only. It is absent from the
+`net10.0` build, so code that sets it fails to compile there. Projects that
+multi-target both frameworks need a conditional compilation guard around the
+property assignment.
+
+Setting `NullStandardHandles = true` together with any of these contradicts
+the null-device wiring and throws `ArgumentException` at construction:
+
+- `OutputRedirection = true`, because buffered capture needs a pipe.
+  Buffered capture also rejects a `NullStandardHandles` configuration before
+  launching the child: the `ProcessConfiguration` overload of
+  `RunBufferedAsync` and `ExecuteBufferedAsync` throw `ArgumentException` for
+  one, whether or not `OutputRedirection` is set on the configuration. The
+  string-argument `RunBufferedAsync` overloads force output redirection on, so
+  construction rejects the combination there.
+- `RedirectStandardInput = true` or a non-null `StandardInput` writer,
+  because a null input cannot carry a supplied stream.
+- `UseShellExecution = true`, because shell-executed starts cannot take
+  explicit standard handles.
+
+`false`, the default, leaves handle wiring unchanged. On `net11.0`, pass
+`nullStandardHandles: true` to the `CliRun.FireAndForget` or `CliRun.RunAsync`
+string-argument overloads. You can also set the property on a constructed
+`ProcessConfiguration` and pass that to `CliRun.FireAndForget`. For the
+pipe-hold symptom this option avoids, see
+[Guarded Execution](guarded-execution.md#anti-patterns).
+
+Configuration rewriting preserves the flag. `ProcessConfigurationBuilder`
+seeds and emits `NullStandardHandles`, so shell middleware and
+`IRunnerConfigurationFactory` keep the option after shell wrapping. Middleware
+that enables output redirection for buffered capture throws
+`ArgumentException` rather than dropping the option.
+
 ### 2. `ProcessExitConfiguration`
 
 Defined in `src/CliInvoke.Core/Primitives/ProcessExitConfiguration.cs`.
@@ -668,6 +713,7 @@ Defined in `src/CliInvoke.Core/Primitives/ProcessConfiguration.cs`.
 | `OutputRedirection` | `bool` | `false` *(the convenience constructor defaults to `true`)* | Init-only | 245 |
 | `RedirectStandardInput` | `bool` | `false` | Init-only | 240 |
 | `StandardInput` | `StreamWriter?` | `StreamWriter.Null` | Init-only | 235 |
+| [`NullStandardHandles`](#nullstandardhandles-net110-only) | `bool` | `false` | Init-only | 332 |
 | `ResourcePolicy` | `ProcessResourcePolicy` | `ProcessResourcePolicy.Default` | Init-only | 258 |
 | `StandardInputEncoding` | `Encoding` | `Encoding.Default` | Init-only | 270 |
 | `StandardOutputEncoding` | `Encoding` | `Encoding.Default` | Init-only | 281 |

@@ -235,7 +235,9 @@ Several mistakes become exceptions before a process handle exists:
   The check is skipped when `UseShellExecute` is enabled.
 - **Redirected fire-and-forget.** `CliRun.FireAndForget(ProcessConfiguration)`
   throws when the configuration redirects output or stdin, because nobody
-  drains the pipes. Redirected fire-and-forget is broken by construction.
+  drains the pipes. Redirected fire-and-forget is broken by construction. The
+  related case of a child inheriting the launcher's handles and holding a
+  downstream pipe open is listed under [Anti-patterns](#anti-patterns).
 - **Unresolvable targets.** Target file resolution failures throw
   `FileNotFoundException` at construction time, not mid-invocation.
 
@@ -256,6 +258,19 @@ for the detection steps and code samples.
 
 - **`FireAndForget` with redirected output or stdin.** It throws by design;
   a fire-and-forget child must not need drained pipes.
+- **Fire-and-forget child holding the launcher's pipes.** A child that does
+  not redirect its standard handles inherits the launcher's. If the launcher
+  itself runs with its output captured, for example under a shell command
+  substitution or in a CI step that pipes stdout, the child keeps the pipe's
+  write end open after the launcher exits. The downstream reader then blocks
+  waiting for end of file until the child exits, which looks like a hang in
+  the harness. Do not launch fire-and-forget children from a captured-output
+  context. On `net11.0`, pass `nullStandardHandles: true` to
+  `CliRun.FireAndForget`, or set `NullStandardHandles = true` on a constructed
+  `ProcessConfiguration` and pass it to that method. The child's three handles
+  then point at the null device and hold none of the launcher's pipes. See
+  [Configuration](configuration.md#nullstandardhandles-net110-only) for the
+  semantics and the settings the option conflicts with.
 - **Raw mode with `OutputRedirection = true`** before the 3.2.0
   normalization. This is the one remaining deadlock shape.
 - **Retrying non-idempotent commands.** Pushes and publishes can

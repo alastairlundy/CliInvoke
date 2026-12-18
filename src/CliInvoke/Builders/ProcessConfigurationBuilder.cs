@@ -35,6 +35,9 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
     private bool _enableWindowCreation;
     private bool _useShellExecution;
     private bool _requiresAdministratorPrivileges;
+#if NET11_0
+    private bool _nullStandardHandles;
+#endif
     
     private Encoding _standardInputEncoding;
     private Encoding _standardOutputEncoding;
@@ -109,6 +112,9 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
         _useShellExecution = source.UseShellExecution;
         _redirectStandardInput = source.RedirectStandardInput;
         _outputRedirection = source.OutputRedirection;
+#if NET11_0
+        _nullStandardHandles = source.NullStandardHandles;
+#endif
         _standardInput = source.StandardInput ?? StreamWriter.Null;
         _standardInputEncoding = source.StandardInputEncoding;
         _standardOutputEncoding = source.StandardOutputEncoding;
@@ -485,6 +491,26 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
         return this;
     }
 
+#if NET11_0
+    /// <summary>
+    ///     Connects the child's standard input, output, and error to the null device.
+    ///     net11.0 only.
+    /// </summary>
+    /// <param name="nullStandardHandles">
+    ///     Whether to connect the three standard handles to the null device.
+    /// </param>
+    /// <returns>The same builder instance.</returns>
+    /// <remarks>
+    ///     <see cref="Build"/> throws <see cref="ArgumentException"/> when combined with
+    ///     output redirection, redirected or supplied standard input, or shell execution.
+    /// </remarks>
+    public IProcessConfigurationBuilder SetNullStandardHandles(bool nullStandardHandles)
+    {
+        _nullStandardHandles = nullStandardHandles;
+        return this;
+    }
+#endif
+
     /// <summary>
     ///     Configures the process builder to use specific encoding schemes for standard input, output, and
     ///     error streams.
@@ -524,6 +550,10 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
     /// <exception cref="InvalidOperationException">
     ///     Thrown if shell execution is enabled while standard input is redirected.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     On net11.0, thrown if the null standard-handle option contradicts output
+    ///     redirection, redirected or supplied standard input, or shell execution.
+    /// </exception>
     [Pure]
     public ProcessConfiguration Build()
     {
@@ -555,6 +585,9 @@ public sealed class ProcessConfigurationBuilder : IProcessConfigurationBuilder, 
             ResourcePolicy = resourcePolicy,
             WindowCreation = _enableWindowCreation,
             UseShellExecution = _useShellExecution,
+#if NET11_0
+            NullStandardHandles = _nullStandardHandles,
+#endif
             ArgumentList = _argumentList ?? [],
         };
 

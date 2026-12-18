@@ -153,6 +153,21 @@ internal abstract class BaseProcessControlAdapter
             RedirectStandardError = processConfiguration.OutputRedirection,
         };
 
+#if NET11_0
+        // Construction rejects contradictory settings, so the redirect flags stay
+        // false here, as the BCL requires when explicit standard handles are
+        // supplied. ProcessWrapper.Start opens the null handles, not this method,
+        // so an unstarted wrapper holds no native handles.
+#endif
+
+        // Assign the assembled ProcessStartInfo before applying the mutations below.
+        // RequireRunningAsAdmin, SetUserCredential, and SetEnvironmentVariables mutate
+        // process.StartInfo in place, so they must run after this assignment to land on
+        // the instance that will actually be used to start the process. Mutating before
+        // the assignment silently drops environment variables, credentials, and the
+        // admin verb.
+        process.StartInfo = processStartInfo;
+
         // When a verbatim argument list is supplied (shell wrappers), emit it via ArgumentList so the OS command-line parser
         // passes each entry to the child unmodified. This prevents the double-parse command-injection vector where a
         // single re-tokenised Arguments string is re-interpreted by the wrapped shell. The read-only ArgumentList is the canonical source.
@@ -174,12 +189,6 @@ internal abstract class BaseProcessControlAdapter
 
         if (processStartInfo.RedirectStandardError)
             processStartInfo.StandardErrorEncoding = processConfiguration.StandardErrorEncoding;
-
-        // Assign the assembled ProcessStartInfo BEFORE applying platform-specific mutations below. RequireRunningAsAdmin,
-        // SetUserCredential, and SetEnvironmentVariables mutate process.StartInfo in place, so they must run after this
-        // assignment to land on the instance that will actually be used to start the process. Mutating before the
-        // assignment silently drops environment variables, credentials, and the admin verb.
-        process.StartInfo = processStartInfo;
 
         if (processConfiguration.RequiresAdministrator)
             RequireRunningAsAdmin(process);

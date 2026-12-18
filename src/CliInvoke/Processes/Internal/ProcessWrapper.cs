@@ -12,6 +12,8 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Microsoft.Win32.SafeHandles;
+
 using CliInvoke.Processes.Internal.Cancellation;
 using CliInvoke.Processes.Internal.ControlAdapters;
 // ReSharper disable ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
@@ -68,6 +70,11 @@ internal class ProcessWrapper : Process
     // the public Suspend/Resume pair symmetric. Also tells OnStarted that no post-start
     // suspend step is needed.
     private bool _awaitingInitialResume;
+
+    // Guards DisposeStandardHandles against repeated StartInfo access after disposal.
+    private bool _standardHandlesDisposed;
+
+    private readonly bool _nullStandardHandles;
 #endif
 
     internal ProcessWrapper(ProcessConfiguration configuration,
@@ -75,6 +82,10 @@ internal class ProcessWrapper : Process
     {
         ProcessControlAdapter = ProcessControlAdapterFactory.Create();
         ResourcePolicy = configuration.ResourcePolicy;
+#if NET11_0
+        _nullStandardHandles = configuration.NullStandardHandles;
+#endif
+
         ProcessControlAdapter.ApplyConfiguration(this, configuration);
         StartInfo.FileName = resolvedFilePath.FullName;
 
@@ -91,6 +102,76 @@ internal class ProcessWrapper : Process
 
         HasStarted = false;
     }
+
+#if NET11_0
+    /// <summary>
+    ///     Releases the explicit standard handles carried by <see cref="Process.StartInfo" />,
+    ///     if present. <see cref="Start" /> calls this after the child starts, and
+    ///     <see cref="Dispose(bool)" /> calls it on disposal. Later calls return without
+    ///     effect, because <see cref="SafeHandle.Dispose" /> tolerates repeats.
+    ///     <see cref="OpenNullStandardHandles" /> clears the guard when it opens
+    ///     the three handles again.
+    /// </summary>
+    internal void DisposeStandardHandles()
+    {
+        if (_standardHandlesDisposed)
+            return;
+
+        _standardHandlesDisposed = true;
+        StartInfo.StandardInputHandle?.Dispose();
+        StartInfo.StandardOutputHandle?.Dispose();
+        StartInfo.StandardErrorHandle?.Dispose();
+    }
+
+    /// <summary>
+    ///     Opens the three null-device handles into <see cref="Process.StartInfo" />.
+    ///     If opening a later handle fails, the catch block releases the handles
+    ///     already opened.
+    /// </summary>
+    internal void OpenNullStandardHandles()
+    {
+        _standardHandlesDisposed = false;
+
+        SafeFileHandle? nullInputHandle = null;
+        SafeFileHandle? nullOutputHandle = null;
+        SafeFileHandle? nullErrorHandle = null;
+
+        try
+        {
+            nullInputHandle = File.OpenNullHandle();
+            StartInfo.StandardInputHandle = nullInputHandle;
+            nullOutputHandle = File.OpenNullHandle();
+            StartInfo.StandardOutputHandle = nullOutputHandle;
+            nullErrorHandle = File.OpenNullHandle();
+            StartInfo.StandardErrorHandle = nullErrorHandle;
+        }
+        catch
+        {
+            nullInputHandle?.Dispose();
+            nullOutputHandle?.Dispose();
+            nullErrorHandle?.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    ///     Releases any explicit standard handles carried by
+    ///     <see cref="Process.StartInfo" /> when the wrapper is disposed. The child received
+    ///     duplicated copies at start, so closing the parent's handles here never affects a
+    ///     running child.
+    /// </summary>
+    /// <param name="disposing">
+    ///     <see langword="true" /> when called from <see cref="IDisposable.Dispose" />;
+    ///     <see langword="false" /> from the finalizer path.
+    /// </param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            DisposeStandardHandles();
+
+        base.Dispose(disposing);
+    }
+#endif
     
     internal BaseProcessControlAdapter ProcessControlAdapter { get; }
 
@@ -452,6 +533,12 @@ internal class ProcessWrapper : Process
 #endif
         try
         {
+#if NET11_0
+            // Opened here, not at construction. An unstarted wrapper holds no
+            // native handles, and Start's finally releases them.
+            if (_nullStandardHandles)
+                OpenNullStandardHandles();
+#endif
             HasStarted = base.Start();
         }
         catch(Win32Exception exception)
@@ -459,6 +546,14 @@ internal class ProcessWrapper : Process
             HasStarted = false;
             throw MapWin32ExceptionToStartFailureException(exception, StartInfo.FileName);
         }
+#if NET11_0
+        finally
+        {
+            // The child received duplicated copies at start. Close the parent's handles
+            // whether the child launched or not; the next start opens its own.
+            DisposeStandardHandles();
+        }
+#endif
 
         if (!HasStarted)
             throw new InvalidOperationException($"Process with Target File Name of '{StartInfo.FileName}' could not be started.");

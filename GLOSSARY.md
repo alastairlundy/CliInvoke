@@ -18,6 +18,11 @@ The state-bearing object passed through the Process Invocation Pipeline. It enca
 A parameter of the invocation contract that the caller states for the invocation to mean what they intend (e.g., validation rules, truncation cap). Distinct from a middleware concern: cross-cutting behavior composed around the invocation that the caller could omit without changing the invocation's meaning (e.g., logging, retry).
 
 
+### Null-Handle Redirection
+
+An invocation state in which the child's three standard handles (stdin, stdout, stderr) are connected to the null device (`NUL` / `/dev/null`) instead of being inherited or redirected into pipes. Opted in via `NullStandardHandles` on a **Process Configuration**; it changes only handle wiring, never process lifetime or session membership.
+_Avoid_: Detach (reserved for independent-lifetime/session semantics), discard, silent redirection.
+
 ### Shell Wrapping
 
 The act of running a command inside a shell interpreter (PowerShell, CMD, or a POSIX shell). A shell-wrapping flow resolves the shell, escapes the command's target and arguments so they are treated as literal data rather than shell syntax, composes the inner command, and rewrites the process configuration. The shell executes the original command. Shell wrapping is a middleware concern, not an Invocation Capability: the caller could omit it without changing what the invocation means.

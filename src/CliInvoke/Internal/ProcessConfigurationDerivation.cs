@@ -61,6 +61,9 @@ internal static class ProcessConfigurationDerivation
             StandardInput = source.StandardInput,
             RedirectStandardInput = source.RedirectStandardInput,
             OutputRedirection = false,
+#if NET11_0
+            NullStandardHandles = source.NullStandardHandles,
+#endif
             ResourcePolicy = source.ResourcePolicy,
             StandardInputEncoding = source.StandardInputEncoding,
             StandardOutputEncoding = source.StandardOutputEncoding,
