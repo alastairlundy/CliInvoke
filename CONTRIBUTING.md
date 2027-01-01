@@ -29,12 +29,15 @@ CliInvoke targets .NET 10 and .NET 11 (see the `TargetFrameworks` in the csproj 
    ```bash
    dotnet build src/CliInvoke.sln -c Debug
    ```
-3. Run the tests from the main test project directory:
+3. Run the tests from inside each test project directory. From `tests/CliInvoke.Tests/`, run the main suite with parallel test modules limited to one, matching CI:
    ```bash
-   cd tests/CliInvoke.Tests
+   dotnet test --max-parallel-test-modules 1
+   ```
+   From `tests/CliInvoke.Specializations.Tests/`, run the specializations suite:
+   ```bash
    dotnet test
    ```
-   Run `dotnet test` from inside the project directory, not against a project path. On the .NET 11 RC SDKs, `dotnet test <path>` fails with a doubled-path error ([dotnet/sdk#56196](https://github.com/dotnet/sdk/issues/56196)); the fix ships with the .NET 11 GA release, and an absolute path works as a workaround until then.
+   Run `dotnet test` from inside the project directory, not against a project path.
 4. For full build, release, and packaging guidance, see [building-cliinvoke.md](site/docs/building-cliinvoke.md).
 
 ### Development setup, standards & PR conventions

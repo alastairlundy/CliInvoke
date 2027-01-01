@@ -111,8 +111,20 @@ A flat index of every page in this Developer Portal.
   from configuration to result.
 - [Configuration](guides/configuration.md). `ProcessConfiguration`,
   builders, defaults, and the reference appendix.
-- [Resource Disposal](guides/resource-disposal.md). The three
+- [Resource Disposal](guides/resource-disposal.md). The four
   Resource-Owning Types and the disposal patterns they require.
+- [Results](guides/results.md). Result types and validation rules.
+- [Middleware](guides/middleware.md). The middleware contract,
+  built-in middleware, and shell wrapping.
+- [Stdin Piping](guides/stdin-piping.md). Piping standard input to
+  child processes.
+- [Guarded Execution for Automation and Agents](guides/guarded-execution.md).
+  Failure-mode guidance for timeouts, cancellation, output caps, retries,
+  and secret handling.
+- [OpenTelemetry Tracing Middleware](guides/opentelemetry-middleware.md).
+  A span-per-invocation middleware recipe.
+- [Migrating from Sub-Builder Interfaces](guides/migrating-from-sub-builder-interfaces.md).
+  Replacing the v2 sub-builder interfaces with v3 specs.
 - [Troubleshooting](guides/troubleshooting.md). Category-based
   failure diagnosis with detection methods.
 

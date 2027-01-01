@@ -168,7 +168,7 @@ as one entry.
 
 CliInvoke's `ProcessInvoker` supports an optional **middleware** system that lets you plug cross-cutting concerns, such as logging, validation, platform selection, and retries, around the process pipeline without changing how you call it. Middleware wraps the terminal pipeline in the order you register, and call sites (`ExecuteAsync`, `ExecuteBufferedAsync`) remain identical.
 
-Built-in middleware includes `UseLogging`, `UsePostExitValidation`, `UsePowerShell`, and `UseCmd`. Middleware can be configured by hand or through DI via the `IProcessMiddlewareBuilder` callback in `AddCliInvoke`. `UsePowerShell`/`UseCmd` also require registering the Specializations middleware types via `AddCliInvokeSpecializations()` from the `CliInvoke.Specializations` package. See that package's README.
+Built-in middleware includes `UseLogging`, `UsePostExitValidation`, `UseRetryPolicy`, `UseOutputTruncation`, `UsePowerShell`, `UseCmd`, and `UseDefaultShell`. Middleware can be configured by hand or through DI via the `IProcessMiddlewareBuilder` callback in `AddCliInvoke`. `UsePowerShell`/`UseCmd`/`UseDefaultShell` also require registering the Specializations middleware types via `AddCliInvokeSpecializations()` from the `CliInvoke.Specializations` package. See that package's README.
 
 For the full guide, constructor details, the `IProcessMiddleware` contract, DI configuration, result ownership, and the result-swap rule, see the **[Middleware Guide](https://alastairlundy.github.io/CliInvoke/docs/guides/middleware/)**.
 

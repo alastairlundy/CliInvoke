@@ -62,5 +62,5 @@ dotnet build src/CliInvoke.sln -c Release /p:ContinuousIntegrationBuild=true
 - [ ] Both `src/CliInvoke` and `src/CliInvoke.Specializations` restore successfully against the local feed.
 - [ ] All three csprojs' `PackageVersion` properties match the intended release version.
 - [ ] `PackageReleaseNotes` is updated in all three csprojs and `CHANGELOG.md` has a matching entry.
-- [ ] No prerelease suffix on stable release versions. Note that the repo currently sits on a prerelease (`3.1.0-alpha.1`), so this item is expected to fail until you cut a stable release.
+- [ ] No prerelease suffix on stable release versions. If the repo is currently on a prerelease version, this item is expected to fail until you cut a stable release.
 - [ ] Release build with `/p:ContinuousIntegrationBuild=true` completes without errors (SourceLink and symbol generation are enabled in the csproj).

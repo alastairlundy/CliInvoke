@@ -51,7 +51,7 @@ practical to use day-to-day:
   with sensible defaults. See the
   [Configuration guide](docs/guides/configuration.md) for the full
   reference.
-- **Resource disposal.** Three
+- **Resource disposal.** Four
   [Resource-Owning Types](docs/guides/resource-disposal.md) own every
   unmanaged handle and `SecureString` buffer; the
   [Resource Disposal guide](docs/guides/resource-disposal.md) documents
@@ -64,7 +64,8 @@ practical to use day-to-day:
   choice. See
   [Getting Started](docs/getting-started.md#setting-up-cliinvoke).
 - **Specializations.** First-class wrappers for running commands through
-  PowerShell or CMD on Windows via
+  PowerShell (including PowerShell Core `pwsh` on Windows, macOS, and Linux), CMD
+  on Windows, or the detected default shell via
   [`CliInvoke.Specializations`](https://www.nuget.org/packages/CliInvoke.Specializations).
 
 If you are unsure which pattern fits your scenario, the
@@ -113,7 +114,7 @@ output, send signals, or replace components for advanced scenarios.
    and the Process Invocation Pipeline so you can reason about where a
    customisation belongs.
 3. [Resource Disposal](docs/guides/resource-disposal.md). The disposal
-   contract for the three Resource-Owning Types, including
+   contract for the four Resource-Owning Types, including
    `IExternalProcess`.
 
 ### If you have a specific task

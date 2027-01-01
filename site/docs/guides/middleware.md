@@ -55,7 +55,7 @@ Middleware read and share data through `InvocationContext.Middleware.Items` (a t
 
 ## Built-in middleware
 
-The public API is the **builder extension methods** (`UseLogging`, `UsePostExitValidation`, `UsePowerShell`, `UseCmd`), not the middleware classes (which are internal). These extensions are defined on `IProcessMiddlewareBuilder` and are used when configuring middleware through DI or the builder:
+The public API is the **builder extension methods** (`UseLogging`, `UsePostExitValidation`, `UseRetryPolicy`, `UseOutputTruncation`, `UsePowerShell`, `UseCmd`, `UseDefaultShell`), not the middleware classes (which are internal). These extensions are defined on `IProcessMiddlewareBuilder` and are used when configuring middleware through DI or the builder:
 
 ```csharp
 using CliInvoke;
@@ -63,7 +63,7 @@ using CliInvoke.Extensions;
 using CliInvoke.Extensions.Middleware.Logging;    // UseLogging
 using CliInvoke.Extensions.Middleware.Validation; // UsePostExitValidation
 using CliInvoke.Specializations;                  // AddCliInvokeSpecializations
-using CliInvoke.Specializations.Middleware;        // UsePowerShell, UseCmd
+using CliInvoke.Specializations.Middleware;        // UsePowerShell, UseCmd, UseDefaultShell
 
 builder.Services.AddCliInvoke(builder =>
 {

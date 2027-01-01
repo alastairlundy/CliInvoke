@@ -9,10 +9,7 @@ This repository follows a single-context layout for domain documentation.
 
 ## How Skills Use This
 
-Skills that read domain documentation expect this layout:
-- `improve-codebase-architecture` reads `GLOSSARY.md` to understand domain terminology
-- `diagnose` consults `GLOSSARY.md` for context during troubleshooting
-- Skills that work with architectural decisions look in `docs/adr/` for ADRs
+Skills that work with architectural decisions look in `docs/adr/` for ADRs
 
 ## File Contents
 
@@ -36,6 +33,6 @@ Should contain ADR files (typically Markdown) following a standard format:
 If this were a multi-context repo (monorepo), there would be:
 - `CONTEXT-MAP.md` at the root mapping context names to paths
 - Per-context `GLOSSARY.md` files in subdirectories
-- Per-context `docs/adir/` directories
+- Per-context `docs/adr/` directories
 
 But this repository uses the simpler single-context approach.

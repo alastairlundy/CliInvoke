@@ -103,9 +103,9 @@ Register middleware through `AddCliInvoke`. The callback receives an `IProcessMi
 
 ```csharp
 using CliInvoke.Extensions;                      // AddCliInvoke
-using CliInvoke.Extensions.Middleware;            // UseLogging
+using CliInvoke.Extensions.Middleware.Logging;    // UseLogging
 using CliInvoke.Extensions.Middleware.Validation; // UsePostExitValidation
-using CliInvoke.Specializations.Middleware;       // UsePowerShell, UseCmd
+using CliInvoke.Specializations.Middleware;       // UsePowerShell, UseCmd, UseDefaultShell
 
 services.AddCliInvoke(builder =>
 {
@@ -123,7 +123,7 @@ Build the middleware list via `ProcessMiddlewareBuilder`, then pass it to the `P
 ```csharp
 using CliInvoke;
 using CliInvoke.Core.Middleware;                  // ProcessMiddlewareBuilder, IProcessMiddleware
-using CliInvoke.Extensions.Middleware;            // UseLogging
+using CliInvoke.Extensions.Middleware.Logging;    // UseLogging
 using CliInvoke.Extensions.Middleware.Validation; // UsePostExitValidation, PostExitValidation
 
 IExternalProcessFactory factory = serviceProvider.GetRequiredService<IExternalProcessFactory>();

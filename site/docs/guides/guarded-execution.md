@@ -146,10 +146,10 @@ BufferedProcessResult result = await CliRun.RunBufferedAsync(
 In DI pipelines, `UseOutputTruncation()` provides the equivalent at the
 middleware layer. See the [Middleware guide](middleware.md).
 
-**Raw-mode caveat.** Until the 3.2.0 raw-mode normalization ships, avoid raw
-mode with `OutputRedirection = true`. Raw mode waits for exit without draining
-redirected pipes, which deadlocks with chatty children. Buffered mode, or raw
-mode with redirection off, are the safe combinations.
+**Raw-mode behavior.** For `InvocationMode.Raw`, the pipeline forces
+`OutputRedirection` off before the process starts, so the child inherits the
+parent's handles instead of writing to a pipe nobody drains. Buffered mode
+captures output; raw mode makes no output available.
 
 ## 4. Validate exits instead of ignoring them
 
@@ -271,8 +271,6 @@ for the detection steps and code samples.
   then point at the null device and hold none of the launcher's pipes. See
   [Configuration](configuration.md#nullstandardhandles-net110-only) for the
   semantics and the settings the option conflicts with.
-- **Raw mode with `OutputRedirection = true`** before the 3.2.0
-  normalization. This is the one remaining deadlock shape.
 - **Retrying non-idempotent commands.** Pushes and publishes can
   double-apply.
 - **Secrets in `Arguments`.** Command lines are world-readable on Linux.
@@ -288,7 +286,7 @@ for the detection steps and code samples.
 
 - [Configuration](configuration.md) for the full reference on every
   configuration model and its defaults.
-- [Middleware](middleware.md) for the pipeline contract, `MiddlewareContext`
+- [Middleware](middleware.md) for the pipeline contract, `InvocationContext`
   usage, and the result-ownership rules.
 - [Results](results.md) for result types and the validation rules behind
   unexpected-exit exceptions.

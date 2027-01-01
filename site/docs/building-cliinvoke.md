@@ -40,7 +40,7 @@ CliInvoke now ships an optional middleware system for ``ProcessInvoker``. The ch
 Coverage for the middleware feature lives in:
 * ``tests/CliInvoke.Tests/Middleware/``. Unit tests for the chain semantics and items bag.
 * ``tests/CliInvoke.Tests/Middleware/Integration/``. Real-process integration tests for ``LoggingMiddleware`` and ``PostExitValidationMiddleware``.
-* ``tests/CliInvoke.Specializations.Tests/Middleware/``. A real-process integration test for ``PowerShellMiddleware`` (skipped automatically when ``pwsh`` is not on ``PATH``, e.g. on Windows CI).
+* ``tests/CliInvoke.Specializations.Tests/Middleware/``. A real-process integration test for ``PowerShellMiddleware`` (skipped automatically when ``pwsh`` is not on ``PATH``).
 
 Run the middleware integration tests with (from the repository root):
 
@@ -49,12 +49,12 @@ Run the middleware integration tests with (from the repository root):
 (cd tests/CliInvoke.Specializations.Tests && dotnet test -c Debug)
 ```
 
-Run `dotnet test` from inside the test project directory rather than passing a project path. On the .NET 11 RC SDKs, `dotnet test <path>` fails with a doubled-path error (see [dotnet/sdk#56196](https://github.com/dotnet/sdk/issues/56196)). The fix ships with the .NET 11 GA release; until then an absolute path is the only workaround if you must pass one.
+Run `dotnet test` from inside the test project directory rather than passing a project path.
 
 ### Building for Release
 Before building a release build, ensure you apply the relevant changes to the relevant ``.csproj`` file corresponding to the package you are trying to build:
 * Update the Package Version variable 
-* Update the project file's Changelog
+* Update the project file's PackageReleaseNotes
 * Remove/replace the CliInvoke icon if distributing a non-official release build to a wider audience. See [CliInvoke Assets](#CliInvoke-assets) for more details.
 
 You should ensure the project builds under debug settings before producing a release build.

@@ -111,7 +111,7 @@ in a dashboard it is p95 duration and timeout rate per external tool.
 ## Where to go next
 
 - [Middleware](middleware.md) for the full contract: chain order,
-  `MiddlewareContext`, result ownership, and DI resolution.
+  `InvocationContext`, result ownership, and DI resolution.
 - [Guarded execution for automation and agents](guarded-execution.md) for the
   guards these spans will measure.
 - [Troubleshooting](troubleshooting.md) when a traced invocation misbehaves.

@@ -46,13 +46,21 @@ Build the solution, not a single project. It covers all three shipped packages p
 
 ### Step 3: Run the Tests
 
+From `tests/CliInvoke.Tests/`, run the main suite with parallel test modules limited to one, matching CI:
+
+```bash
+dotnet test --max-parallel-test-modules 1
+```
+
+From `tests/CliInvoke.Specializations.Tests/`, run the specializations suite:
+
 ```bash
 dotnet test
 ```
 
-Run this from `tests/CliInvoke.Tests/`, never as `dotnet test <path>`. On the .NET 11 RC SDKs a path argument fails with a doubled-path error (dotnet/sdk#56196, fixed in .NET 11 GA). That is the only test project CI executes. There is no test project anywhere under `src/`, so `dotnet test src/CliInvoke/` fails anyway.
+Run `dotnet test` from inside the project directory, never as `dotnet test <path>`. There is no test project anywhere under `src/`, so `dotnet test src/CliInvoke/` fails anyway.
 
-The suite spawns real executables (`dotnet`, `powershell.exe`, `pwsh`), so it takes considerably longer than the build. Tests that need PowerShell Core call `SkipTestIfNull` when `pwsh` is off `PATH`, which is the situation on GitHub-hosted Windows runners but not on most dev machines. A skip is not a failure. Compare the passed count against your own baseline rather than expecting a fixed total.
+The suite spawns real executables (`dotnet`, `powershell.exe`, `pwsh`), so it takes considerably longer than the build. Tests that need PowerShell Core call `SkipTestIfNull` when `pwsh` is off `PATH`. A skip is not a failure. Compare the passed count against your own baseline rather than expecting a fixed total.
 
 ### Step 4: Release Build
 
@@ -68,4 +76,5 @@ Release builds turn on SourceLink and symbol packages, so this catches packaging
 
 - [ ] The ConfigureAwait guard passed.
 - [ ] `dotnet build src/CliInvoke.sln` reported 0 errors. The build is warning-noisy (CA1416 platform-compatibility and TUnit assertion hints, mostly in tests), so track errors rather than expecting a clean warning count.
-- [ ] `dotnet test` in `tests/CliInvoke.Tests/` passed.
+- [ ] `dotnet test --max-parallel-test-modules 1` in `tests/CliInvoke.Tests/` passed.
+- [ ] `dotnet test` in `tests/CliInvoke.Specializations.Tests/` passed.

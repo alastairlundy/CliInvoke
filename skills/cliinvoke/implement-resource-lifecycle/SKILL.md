@@ -2,7 +2,7 @@
 name: implement-resource-lifecycle
 description: Guidance on auditing and managing the lifecycle of disposable types in CliInvoke to prevent resource leaks and secure sensitive data. USE FOR auditing and managing disposable types (ProcessConfiguration, IExternalProcess, etc.) to prevent resource leaks. DO NOT USE FOR general C# memory management.
 compatibility: Requires one or more CliInvoke NuGet packages (such as CliInvoke.Core, CliInvoke, or CliInvoke.Specialization)
-targets: CliInvoke 3.0 (spec API, see skills/README.md for version note)
+targets: CliInvoke 3.x (spec API)
 ---
 # Implement Resource Lifecycle
 
@@ -47,7 +47,7 @@ leaks, memory pressure, or sensitive data remaining in memory.
 - **Reason**: A sealed configuration seam that holds a `SecureString` for passwords during credential construction. Implements `IDisposable` to clear the secure string from memory.
 - **Pattern**: Always wrap the spec in a `using` block.
 - **Timing**: Dispose immediately after calling `.Build()`.
-- **Note**: This is the **3.0+** replacement for the 2.x `UserCredentialBuilder`. Prefer it in new code on CliInvoke 3.0+ (see the version note in `skills/README.md`).
+- **Note**: This is the **3.0+** replacement for the 2.x `UserCredentialBuilder`. Prefer it in new code on CliInvoke 3.0+.
 - **Example**:
   ```csharp
   UserCredential credential;

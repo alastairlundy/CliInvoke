@@ -23,7 +23,7 @@ detection method.
 
 ## Resource Management
 
-CliInvoke exposes exactly four [Resource-Owning Types](guides-resource-disposal.md#terminology)
+CliInvoke exposes exactly four [Resource-Owning Types](resource-disposal.md#terminology)
 that hold unmanaged handles or sensitive memory: `IExternalProcess`,
 `UserCredential`, `UserCredentialSpec`, and `ProcessConfigurationBuilder`
 (owning its `UserCredentialSpec`; any `Credential` and `StandardInput`

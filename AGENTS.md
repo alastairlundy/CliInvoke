@@ -3,7 +3,7 @@
 ## What this repo is
 CliInvoke is a .NET/C# library for launching and interacting with command-line processes (builders, configuration models, invokers, middleware, DI, and platform specializations).
 
-- TFMs: `net10.0` and `net11.0` (src packages and `CliInvoke.Tests` multi-target; `global.json` pins the .NET 11 SDK, which builds both). Current release line: `3.1.0`.
+- TFMs: `net10.0` and `net11.0` (src packages and all test projects multi-target; `global.json` pins the .NET 11 SDK, which builds both).
 - Docs portal lives in `site/` (built with Lunet; published to GitHub Pages on release by `.github/workflows/docs-publish.yml`).
 
 ## Codebase Organization
@@ -19,12 +19,12 @@ CliInvoke is a .NET/C# library for launching and interacting with command-line p
 
 ## Build & Test (replicate CI order)
 From repo root (see `.github/workflows/test.yml`):
-1. `bash scripts/guard-configureawait.sh src`. **ConfigureAwait guard, hard CI gate run before build.** Every `await` in `src/` must have `.ConfigureAwait(false)`; `await foreach`/`await using` are exempt. Run via Git Bash/WSL on Windows.
+1. `bash scripts/guard-configureawait.sh src`. **ConfigureAwait guard, hard CI gate run before build on the Linux matrix leg.** Every `await` in `src/` must have `.ConfigureAwait(false)`; `await foreach`/`await using` are exempt. Run via Git Bash/WSL on Windows.
 2. `dotnet build src/CliInvoke.sln`
-3. From `tests/CliInvoke.Tests/`: `dotnet test`
+3. From `tests/CliInvoke.Tests/`: `dotnet test --max-parallel-test-modules 1`
 4. From `tests/CliInvoke.Specializations.Tests/`: `dotnet test`
 
-**Run `dotnet test` from inside the project directory, never against a project path.** On the .NET 11 RC SDKs, `dotnet test <path>` (positional or `--project`) fails with a doubled-path error (dotnet/sdk#56196), fixed in the .NET 11 GA release. An absolute path is the only workaround until then.
+**Run `dotnet test` from inside the project directory, never against a project path.**
 
 Other gates/quirks:
 - **XML doc comments are build errors**: `Directory.Build.props` escalates CS1574/1580/1581/1584/1658/1734/1762 to errors. Keep `<summary>`/`<paramref>`/`<see>` valid on public API.
@@ -80,11 +80,7 @@ Exactly **four** Resource-Owning `IDisposable` types: `IExternalProcess`, `UserC
 
 ### Issue tracker
 
-Issues live in GitHub Issues (uses the gh CLI). See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Uses default label names: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+Issues live in GitHub Issues (uses the gh CLI).
 
 ### Domain docs
 

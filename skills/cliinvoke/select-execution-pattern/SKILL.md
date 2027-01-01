@@ -58,10 +58,11 @@ When deciding which pattern to use, evaluate the requirements against the follow
 - You want a composable chain: `LoggingMiddleware`, `PostExitValidationMiddleware`, `PowerShellMiddleware`/`CmdMiddleware`.
 
 **Key Characteristic:**
-- Built with the `ProcessInvoker` constructor that accepts `IEnumerable<IProcessMiddleware>` (or a `MiddlewareItems? sharedItems` seed bag), or, more idiomatically, via the fluent `Use*` extension methods. Each `Use*` method returns a **new** `ProcessInvoker`, so they compose:
-  - `UseLogging()` (`CliInvoke.Extensions.Middleware`)
+- Built with the `ProcessInvoker` constructor that accepts `IEnumerable<IProcessMiddleware>` (or a `MiddlewareItems? sharedItems` seed bag), or, more idiomatically, via the `IProcessMiddlewareBuilder` callback in `AddCliInvoke` or `ProcessMiddlewareBuilder`. The `Use*` extension methods compose on the builder:
+  - `UseLogging()` (`CliInvoke.Extensions.Middleware.Logging`)
   - `UsePostExitValidation(PostExitValidation.ExitCodeIsZero())` (`CliInvoke.Extensions.Middleware.Validation`)
-  - `UsePowerShell()` / `UseCmd()` (`CliInvoke.Specializations.Middleware`)
+  - `UseRetryPolicy()` / `UseOutputTruncation()` (`CliInvoke.Extensions.Middleware.Retry`, `CliInvoke.Extensions.Middleware.Truncation`)
+  - `UsePowerShell()` / `UseCmd()` / `UseDefaultShell()` (`CliInvoke.Specializations.Middleware`)
 - The terminal **Process Invocation Pipeline** (Configuration → Invoke → OS Process → Result) remains the leaf that actually starts and waits on the process; middleware wraps it in registration order. **Call sites are unchanged**. `ExecuteAsync` and `ExecuteBufferedAsync` work exactly as without middleware.
 - Middleware is an invoker-level concern only. `CliRun` does **not** support middleware. If you need middleware, choose `IProcessInvoker`/`ProcessInvoker` instead. At the `IExternalProcess` layer there is no middleware either; middleware operates above the invoker.
 
@@ -72,7 +73,7 @@ When deciding which pattern to use, evaluate the requirements against the follow
 
 | Requirement | `CliRun` | `IProcessInvoker` | `IExternalProcess` | `IProcessInvoker` + Middleware |
 | :--- | :--- | :--- | :--- | :--- |
-| **Boilerplate** | Minimal | Moderate | Significant | Moderate (fluent `Use*`) |
+| **Boilerplate** | Minimal | Moderate | Significant | Moderate (builder `Use*`) |
 | **DI Support** | None | Native | Native | Native |
 | **Testability** | Low | High | High | High |
 | **Lifecycle Control** | Low | Moderate | High | Moderate |
@@ -89,8 +90,8 @@ For detailed implementation examples on creating external processes, see the fol
 | :--- | :--- |
 | Using `CliRun` in a service that already uses DI | Switch to `IProcessInvoker` to reuse existing DI registrations and improve testability. |
 | Using `IProcessInvoker` for interactive shells | Switch to `IExternalProcess` to allow real-time interaction with the process. |
-| Needing logging, result validation, or PowerShell/`cmd` wrapping on every call | Use the fluent `Use*` extension methods on `ProcessInvoker` (e.g., `.UseLogging().UsePostExitValidation(PostExitValidation.ExitCodeIsZero())`) instead of hand-writing the cross-cutting logic in each call site. |
-| Reaching for middleware but starting from `CliRun` | `CliRun` has no middleware support; construct a `ProcessInvoker` (optionally with `IEnumerable<IProcessMiddleware>` or `MiddlewareItems`) and use the `Use*` methods instead. |
+| Needing logging, result validation, or PowerShell/`cmd` wrapping on every call | Use the `Use*` extension methods on `IProcessMiddlewareBuilder` in the `AddCliInvoke` callback (e.g., `builder.UseLogging().UsePostExitValidation(PostExitValidation.ExitCodeIsZero())`) instead of hand-writing the cross-cutting logic in each call site. |
+| Reaching for middleware but starting from `CliRun` | `CliRun` has no middleware support; configure middleware through the `IProcessMiddlewareBuilder` callback in `AddCliInvoke`, or build the middleware list with `ProcessMiddlewareBuilder` and pass it to the `ProcessInvoker` constructor. |
 | Assuming middleware disposes the result for you | Middleware returns the `ProcessResult` **un-disposed**. You remain responsible for disposing the `IExternalProcess` you receive and any `StandardInput`/`UserCredential` you supplied to the `ProcessConfiguration` you created. `ProcessConfiguration` itself is not disposable. |
 
 This is a pure knowledge skill and does not invoke external tools.

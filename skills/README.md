@@ -1,6 +1,6 @@
 # CliInvoke AI Agent Skills
 
-> **API version note:** These skills describe the **CliInvoke 3.0 configuration API**, the `*Spec` configuration seams (e.g. `ArgumentsSpec`, `EnvironmentVariablesSpec`, `ProcessResourcePolicySpec`, `UserCredentialSpec`) and the `ConfigureXxx(Action<XxxSpec>)` builder methods. The 3.0 API is available in pre-release packages (`3.0.0-beta.2`). On the older 2.x release the equivalent API is the builder types (`IArgumentsBuilder`, `UserCredentialBuilder`, etc.). Agents should match their guidance to the installed package version.
+> **API version note:** These skills describe the **CliInvoke 3.x configuration API**, the `*Spec` configuration seams (e.g. `ArgumentsSpec`, `EnvironmentVariablesSpec`, `ProcessResourcePolicySpec`, `UserCredentialSpec`) and the `ConfigureXxx(Action<XxxSpec>)` builder methods. The 3.x API is stable. On the older 2.x release the equivalent API is the builder types (`IArgumentsBuilder`, `UserCredentialBuilder`, etc.). Agents should match their guidance to the installed package version.
 
 This directory contains skills that guide AI agents in correctly using the CliInvoke library.
 
@@ -54,9 +54,10 @@ npx skills add alastairlundy/CliInvoke -g
 |-------|-----------|-------------|
 | `select-execution-pattern` | `cliinvoke/` | Choosing between CliRun, IProcessInvoker, and IExternalProcess |
 | `package-installation-choice` | `cliinvoke/` | Selecting the right NuGet packages for your project type |
-| `generate-process-configuration` | `cliinvoke/` | Building ProcessConfiguration via IProcessConfigurationBuilder |
+| `generate-process-configuration` | `cliinvoke/` | Creating ProcessConfiguration via init construction or IProcessConfigurationBuilder |
 | `implement-resource-lifecycle` | `cliinvoke/` | Managing disposal of disposable types to prevent leaks |
 | `v2-to-v3-migration` | `cliinvoke-migration/` | Migrating v2-style code to v3 patterns |
+| `process-to-cliinvoke-migration` | `cliinvoke-migration/` | Migrating System.Diagnostics.Process call sites to CliInvoke v3 |
 
 ### Supported agents
 

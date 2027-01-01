@@ -60,7 +60,7 @@ Ambiguous call sites resolve to the highest-capability branch: interactive > buf
 
 ## Disposal Mapping
 
-- Only three types are disposable in CliInvoke v3: `IExternalProcess`, `UserCredential`, `UserCredentialSpec`.
+- CliInvoke v3 has four resource-owning disposable types: `IExternalProcess`, `UserCredential`, `UserCredentialSpec`, and `ProcessConfigurationBuilder`.
 - Legacy `using (var p = Process.Start(...))` maps to disposing the returned `IExternalProcess`; `ProcessResult` is returned un-disposed and disposal remains the caller's responsibility.
 - `ProcessConfiguration` is not disposable; `StandardInput`/`UserCredential` placed inside it remain the caller's responsibility.
 

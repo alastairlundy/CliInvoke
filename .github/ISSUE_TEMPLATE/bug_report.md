@@ -25,8 +25,8 @@ If applicable, add screenshots to help explain your problem.
 
 **Device (please complete the following information):**
  - OS: [e.g. Windows, macOS ]
- - .NET Version [e.g. 8.0.10]
- - CliRunner Version [e.g. 1.0.0]
+ - .NET Version [e.g. 10.0 or 11.0]
+ - CliInvoke Version [e.g. 3.2.1]
 
 **Additional context**
 Add any other context about the problem here.
